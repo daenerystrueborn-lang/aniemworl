@@ -39,3 +39,18 @@ export function canPlayAnime(media: { status?: string | null; startDate?: Partia
 export function canPlayMovie(movie: { status?: string; releaseDate?: string | null; imdbId?: string | null }, now = new Date()) {
   return movie.status === "Released" && !!movie.imdbId && isValidReleaseDate(movie.releaseDate) && movie.releaseDate <= todayUtc(now);
 }
+
+export type ReleaseState = "upcoming" | "released" | "unknown" | "cancelled";
+export function movieReleaseState(movie: { status?: string; releaseDate?: string | null }, now = new Date()): ReleaseState {
+  if (movie.status === "Canceled" || movie.status === "Cancelled") return "cancelled";
+  if (isValidReleaseDate(movie.releaseDate) && movie.releaseDate > todayUtc(now)) return "upcoming";
+  if (movie.status === "Released" && isValidReleaseDate(movie.releaseDate)) return "released";
+  if (["Rumored", "Planned", "In Production", "Post Production"].includes(movie.status || "")) return "upcoming";
+  return "unknown";
+}
+export function animeReleaseState(media: { status?: string | null; startDate?: PartialReleaseDate | null }, now = new Date()): ReleaseState {
+  if (media.status === "CANCELLED") return "cancelled";
+  if (canPlayAnime(media, now)) return "released";
+  if (media.status === "NOT_YET_RELEASED" || media.startDate?.year) return "upcoming";
+  return "unknown";
+}

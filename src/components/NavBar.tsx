@@ -10,6 +10,7 @@ const navLinks = [
   { label: "Movies", href: "/movies" },
   { label: "Rankings", href: "/rankings" },
   { label: "Wiki", href: "/wiki" },
+  { label: "Watchlist", href: "/watchlist" },
 ];
 
 interface Suggestion {
@@ -37,21 +38,26 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestId = useRef(0);
+  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); requestId.current++; }, []);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const search = useCallback(async (q: string) => {
+    const request = ++requestId.current;
     if (!q.trim()) { setSuggestions([]); setOpen(false); return; }
     setLoading(true);
     try {
       const results = await fetchSuggestions(q);
+      if (request !== requestId.current) return;
       setSuggestions(results);
       setOpen(results.length > 0);
     } finally {
-      setLoading(false);
+      if (request === requestId.current) setLoading(false);
     }
   }, []);
 
   function handleChange(val: string) {
+    requestId.current++;
     setQuery(val);
     if (timerRef.current) clearTimeout(timerRef.current);
     if (!val.trim()) { setSuggestions([]); setOpen(false); return; }
@@ -86,9 +92,14 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
       <form onSubmit={handleSubmit}>
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
         <input
+          aria-label="Search anime and manga"
           type="search"
           placeholder="Search titles…"
           value={query}
+          onKeyDown={e => {
+            if (e.key === "Escape") setOpen(false);
+            if (e.key === "ArrowDown") { e.preventDefault(); containerRef.current?.querySelector<HTMLButtonElement>("button")?.focus(); }
+          }}
           onChange={(e) => handleChange(e.target.value)}
           onFocus={() => { if (suggestions.length) setOpen(true); }}
           className="w-full bg-muted border border-border rounded pl-8 pr-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/60"
@@ -103,7 +114,9 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
             suggestions.map((s) => (
               <button
                 key={s.id}
-                onMouseDown={(e) => { e.preventDefault(); handleSelect(s.id); }}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => handleSelect(s.id)}
+                onKeyDown={e => { if (e.key === "Escape") { setOpen(false); containerRef.current?.querySelector("input")?.focus(); } }}
                 className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-muted/60 transition-colors text-left"
               >
                 <div className="w-8 h-11 rounded overflow-hidden border border-border bg-muted shrink-0">
@@ -228,7 +241,7 @@ export default function NavBar() {
   const avatar = customPfp || user?.avatar || null;
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-[hsl(0_0%_4%/0.95)] backdrop-blur-md border-b border-border">
+    <header onKeyDown={e => { if (e.key === "Escape") { setMobileOpen(false); setSearchOpen(false); } }} className="fixed top-0 left-0 right-0 z-50 bg-[hsl(0_0%_4%/0.95)] backdrop-blur-md border-b border-border">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-4">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2 shrink-0 mr-2">
@@ -242,6 +255,7 @@ export default function NavBar() {
             <Link
               key={link.href}
               href={link.href}
+              aria-current={location === link.href ? "page" : undefined}
               className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
                 location === link.href
                   ? "text-foreground bg-muted"
@@ -275,17 +289,21 @@ export default function NavBar() {
               )}
             </Link>
           ) : (
-            <button onClick={login} className="p-1.5 text-accent hover:text-accent/80">
+            <button aria-label="Sign in" onClick={login} className="p-1.5 text-accent hover:text-accent/80">
               <LogIn className="w-4 h-4" />
             </button>
           )}
           <button
+            aria-label={searchOpen ? "Close search" : "Open search"}
+            aria-expanded={searchOpen}
             onClick={() => { setSearchOpen(!searchOpen); setMobileOpen(false); }}
             className="p-1.5 text-muted-foreground hover:text-foreground"
           >
             {searchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
           </button>
           <button
+            aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={mobileOpen}
             onClick={() => { setMobileOpen(!mobileOpen); setSearchOpen(false); }}
             className="p-1.5 text-muted-foreground hover:text-foreground"
           >
@@ -309,6 +327,7 @@ export default function NavBar() {
               <Link
                 key={link.href}
                 href={link.href}
+              aria-current={location === link.href ? "page" : undefined}
                 onClick={() => setMobileOpen(false)}
                 className={`px-3 py-2.5 rounded text-sm font-medium transition-colors ${
                   location === link.href

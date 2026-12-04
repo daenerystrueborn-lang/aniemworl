@@ -1,360 +1,209 @@
-import { useState, useRef, useEffect } from "react";
-import {
-  Search, X, Film, Star, Loader2, Play, ChevronDown,
-  ExternalLink, Info,
-} from "lucide-react";
-import { searchOmdb, type OmdbMovie } from "@/lib/omdb";
-import MoviePlayback from "@/components/MoviePlayback";
-import { fetchPopularMovies } from "@/lib/tmdb";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useLocation, useSearch } from "wouter";
+import { fetchMovieCatalog, MOVIE_GENRES } from "@/lib/tmdb";
+import { updateSearch } from "@/lib/browse-filters";
+import { formatReleaseDate } from "@/lib/release";
+import SaveTitleButton from "@/components/SaveTitleButton";
 
-const PLACEHOLDER_POSTER = "https://via.placeholder.com/300x450/1a1a1a/666?text=No+Poster";
-
-/* ─── Inline Player ─── */
-function InlinePlayer({ movie, onClose }: { movie: OmdbMovie; onClose: () => void }) {
-  const poster =
-    movie.Poster && movie.Poster !== "N/A" ? movie.Poster : PLACEHOLDER_POSTER;
-  const playerRef = useRef<HTMLDivElement | null>(null);
-
-  // Scroll player into view smoothly when it mounts
-  useEffect(() => {
-    playerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [movie.imdbID]);
-
-  return (
-    <div
-      ref={playerRef}
-      className="w-full bg-[hsl(0_0%_4%)] border-b border-border"
-      style={{
-        animation: "slideDown 0.35s cubic-bezier(0.4,0,0.2,1)",
-      }}
-    >
-      <style>{`
-        @keyframes slideDown {
-          from { opacity: 0; transform: translateY(-18px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
-
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
-        {/* Top bar */}
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-base sm:text-xl font-bold text-foreground leading-tight truncate">
-              {movie.Title}
-            </h2>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-muted-foreground">
-              {movie.Year && <span>{movie.Year}</span>}
-              {movie.Runtime && movie.Runtime !== "N/A" && <span>{movie.Runtime}</span>}
-              {movie.Genre && movie.Genre !== "N/A" && <span>{movie.Genre}</span>}
-              {movie.imdbRating && movie.imdbRating !== "N/A" && (
-                <span className="inline-flex items-center gap-0.5 text-yellow-400 font-semibold">
-                  <Star className="w-3 h-3 fill-yellow-400" />
-                  {movie.imdbRating}
-                </span>
-              )}
-              {movie.Rated && movie.Rated !== "N/A" && (
-                <span className="px-1.5 py-0.5 rounded border border-border text-[10px] font-medium">
-                  {movie.Rated}
-                </span>
-              )}
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-muted border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-all"
-          >
-            <ChevronDown className="w-3.5 h-3.5" /> Close
-          </button>
-        </div>
-
-        {/* Player + sidebar */}
-        <div className="flex flex-col lg:flex-row gap-4">
-          {/* Video */}
-          <div className="flex-1 min-w-0">
-            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-border shadow-2xl">
-              <MoviePlayback key={movie.imdbID} imdbId={movie.imdbID} title={movie.Title} />
-            </div>
-            {/* Source note */}
-            <p className="text-[10px] text-muted-foreground/40 mt-2 text-center">
-              Stream provided by third-party source · Animeastral does not host this content
-            </p>
-          </div>
-
-          {/* Sidebar info */}
-          <div className="lg:w-56 xl:w-64 shrink-0 flex flex-row lg:flex-col gap-3">
-            <img
-              src={poster}
-              alt={movie.Title}
-              className="w-20 lg:w-full aspect-[2/3] rounded-xl object-cover border border-border shadow-lg shrink-0"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = PLACEHOLDER_POSTER;
-              }}
-            />
-            <div className="flex-1 flex flex-col gap-2 lg:gap-3">
-              {movie.Plot && movie.Plot !== "N/A" && (
-                <div>
-                  <div className="flex items-center gap-1 mb-1">
-                    <Info className="w-3 h-3 text-muted-foreground" />
-                    <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-widest">
-                      Plot
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed line-clamp-4 lg:line-clamp-6">
-                    {movie.Plot}
-                  </p>
-                </div>
-              )}
-              {movie.Director && movie.Director !== "N/A" && (
-                <div>
-                  <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-widest mb-0.5">
-                    Director
-                  </p>
-                  <p className="text-xs text-foreground">{movie.Director}</p>
-                </div>
-              )}
-              {movie.Actors && movie.Actors !== "N/A" && (
-                <div>
-                  <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-widest mb-0.5">
-                    Cast
-                  </p>
-                  <p className="text-xs text-foreground line-clamp-2">{movie.Actors}</p>
-                </div>
-              )}
-              <a
-                href={`https://www.imdb.com/title/${movie.imdbID}/`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mt-auto"
-              >
-                <ExternalLink className="w-3 h-3" /> IMDb page
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ─── Movie Card ─── */
-function MovieCard({
-  movie,
-  active,
-  onPlay,
-}: {
-  movie: OmdbMovie;
-  active: boolean;
-  onPlay: (m: OmdbMovie) => void;
-}) {
-  const poster =
-    movie.Poster && movie.Poster !== "N/A" ? movie.Poster : PLACEHOLDER_POSTER;
-
-  return (
-    <div
-      className={`group relative bg-card border rounded-xl overflow-hidden hover:shadow-lg transition-all duration-200 cursor-pointer ${
-        active
-          ? "border-accent shadow-lg shadow-accent/15 ring-1 ring-accent/30"
-          : "border-border hover:border-accent/40"
-      }`}
-      onClick={() => onPlay(movie)}
-    >
-      <div className="aspect-[2/3] overflow-hidden bg-muted relative">
-        <img
-          src={poster}
-          alt={movie.Title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          loading="lazy"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = PLACEHOLDER_POSTER;
-          }}
-        />
-        {movie.imdbRating && movie.imdbRating !== "N/A" && (
-          <div className="absolute top-1.5 left-1.5 flex items-center gap-0.5 bg-black/75 text-yellow-400 text-[10px] font-bold px-1.5 py-0.5 rounded">
-            <Star className="w-2.5 h-2.5 fill-yellow-400" />
-            {movie.imdbRating}
-          </div>
-        )}
-        <div className="absolute top-1.5 right-1.5 bg-accent text-accent-foreground text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide">
-          {movie.Type === "series" ? "TV" : "Movie"}
-        </div>
-
-        {/* Active indicator */}
-        {active && (
-          <div className="absolute inset-0 bg-accent/10 flex items-center justify-center">
-            <div className="bg-accent rounded-full p-2.5 shadow-xl shadow-accent/40">
-              <Play className="w-4 h-4 fill-accent-foreground text-accent-foreground" />
-            </div>
-          </div>
-        )}
-
-        {/* Hover overlay — only when not active */}
-        {!active && (
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-2.5">
-            <div className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-accent text-accent-foreground text-xs font-semibold">
-              <Play className="w-3 h-3 fill-accent-foreground" /> View / Watch
-            </div>
-          </div>
-        )}
-      </div>
-      <div className="p-2.5">
-        <p className="text-xs sm:text-sm font-semibold text-foreground line-clamp-2 leading-snug mb-1">
-          {movie.Title}
-        </p>
-        <p className="text-[10px] text-muted-foreground">{movie.Year}</p>
-      </div>
-    </div>
-  );
-}
-
-/* ─── Movies Page ─── */
 export default function MoviesPage() {
-  const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [results, setResults] = useState<OmdbMovie[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [playingMovie, setPlayingMovie] = useState<OmdbMovie | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const gridRef = useRef<HTMLDivElement | null>(null);
-
-  // Load actually-popular movies (TMDB's real popularity ranking) on first mount
+  const raw = useSearch();
+  const [location, navigate] = useLocation();
+  const params = new URLSearchParams(raw);
+  const q = (params.get("q") || "").slice(0, 200);
+  const year = /^\d{4}$/.test(params.get("year") || "")
+    ? params.get("year")!
+    : "";
+  const genre = MOVIE_GENRES.some((g) => g.id === params.get("genre"))
+    ? params.get("genre")!
+    : "";
+  const status = ["upcoming", "past"].includes(params.get("status") || "")
+    ? params.get("status")!
+    : "";
+  const page = Math.min(
+    500,
+    Math.max(1, Number.parseInt(params.get("page") || "1", 10) || 1),
+  );
+  const [input, setInput] = useState(q);
   useEffect(() => {
-    setLoading(true);
-    fetchPopularMovies(1).then(({ results }) => {
-      setResults(results);
-      setLoading(false);
-    });
-  }, []);
-
-  // Run search when debouncedQuery changes
+    setInput(q);
+  }, [q]);
+  const update = (patch: Record<string, string>, replace = false) => {
+    if (Object.prototype.hasOwnProperty.call(patch, "q")) setInput(patch.q);
+    navigate(
+      `${location.split("?")[0]}${updateSearch(raw, { page: "", ...patch })}`,
+      { replace },
+    );
+  };
   useEffect(() => {
-    if (!debouncedQuery.trim()) return;
-    setLoading(true);
-    searchOmdb(debouncedQuery, "movie").then(({ results: res }) => {
-      setResults(res);
-      setLoading(false);
-    });
-  }, [debouncedQuery]);
-
-  function handleSearchChange(val: string) {
-    setQuery(val);
-    if (timerRef.current) clearTimeout(timerRef.current);
-    if (!val.trim()) return;
-    timerRef.current = setTimeout(() => setDebouncedQuery(val), 400);
-  }
-
-  function clearSearch() {
-    setQuery("");
-    setDebouncedQuery("");
-  }
-
-  function handlePlay(movie: OmdbMovie) {
-    // Toggle off if same movie clicked again
-    if (playingMovie?.imdbID === movie.imdbID) {
-      setPlayingMovie(null);
-    } else {
-      setPlayingMovie(movie);
-    }
-  }
-
-  function closePlayer() {
-    setPlayingMovie(null);
-    // Scroll back to grid top
-    gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
+    if (q === input) return;
+    const timer = setTimeout(() => update({ q: input }, true), 350);
+    return () => clearTimeout(timer);
+  }, [input, raw, location]);
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["movie-catalog", q, year, genre, status, page],
+    queryFn: () => fetchMovieCatalog({ q, year, genre, status, page }),
+    staleTime: 5 * 60 * 1000,
+  });
+  const years = Array.from(
+    { length: new Date().getUTCFullYear() - 1899 + 5 },
+    (_, i) => new Date().getUTCFullYear() + 5 - i,
+  );
   return (
-    <div className="min-h-screen bg-background pt-14">
-      {/* Page Header */}
-      <div className="relative overflow-hidden border-b border-border">
-        <div
-          className="absolute inset-0 opacity-10"
-          style={{
-            background:
-              "radial-gradient(ellipse at 60% 50%, hsl(var(--accent)), transparent 70%)",
-          }}
+    <div className="min-h-screen pt-24 pb-20 px-4 max-w-7xl mx-auto">
+      <h1 className="text-3xl font-bold">Movies</h1>
+      <p className="text-sm text-muted-foreground mt-2">
+        Discover movies of all kinds. Official release and stream availability
+        are verified separately on each detail page.
+      </p>
+      <label className="block text-sm mt-5 max-w-md">
+        Search movies
+        <input
+          type="search"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          className="block mt-1 w-full rounded-lg bg-muted border border-border p-3"
         />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-          <div className="flex items-center gap-2 mb-1.5">
-            <Film className="w-4 h-4 text-accent" />
-            <span className="text-accent text-[10px] sm:text-xs font-semibold uppercase tracking-widest">
-              Browse
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-1">Movies</h1>
-          <p className="text-sm text-muted-foreground mb-5">
-            Search movies and view details. Playback is available only after official release.
-          </p>
-
-          {/* Search */}
-          <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-            <input
-              type="search"
-              placeholder="Search movies…"
-              value={query}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              className="w-full bg-card border border-border rounded-xl pl-10 pr-10 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/60"
-            />
-            {query && (
-              <button
-                onClick={clearSearch}
-                className="absolute right-3 top-1/2 -translate-y-1/2"
-              >
-                <X className="w-3.5 h-3.5 text-muted-foreground" />
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ── Inline Player (renders between header and grid) ── */}
-      {playingMovie && (
-        <InlinePlayer movie={playingMovie} onClose={closePlayer} />
-      )}
-
-      {/* ── Movie Grid ── */}
-      <div ref={gridRef} className="max-w-7xl mx-auto px-3 sm:px-6 py-5">
-        <div className="flex items-center justify-between mb-4">
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            {loading
-              ? "Searching…"
-              : debouncedQuery
-              ? `Results for "${debouncedQuery}"`
-              : "Popular movies"}
-            {!loading && results.length > 0 && ` - ${results.length} titles`}
-          </p>
-          {playingMovie && (
-            <p className="text-xs text-accent font-medium flex items-center gap-1">
-              <Play className="w-3 h-3 fill-accent" />
-              Selected: {playingMovie.Title}
-            </p>
-          )}
-        </div>
-
-        {loading ? (
-          <div className="flex items-center justify-center h-64">
-            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : results.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-48 gap-3">
-            <Film className="w-10 h-10 text-muted-foreground/30" />
-            <p className="text-muted-foreground text-sm">
-              No movies found. Try a different search.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
-            {results.map((movie) => (
-              <MovieCard
-                key={movie.imdbID}
-                movie={movie}
-                active={playingMovie?.imdbID === movie.imdbID}
-                onPlay={handlePlay}
-              />
+      </label>
+      <fieldset className="flex flex-wrap gap-3 border border-border rounded-xl p-3 my-5">
+        <legend className="text-xs px-1">Filter movies</legend>
+        <label className="text-xs">
+          Year
+          <select
+            value={year}
+            onChange={(e) => update({ year: e.target.value })}
+            className="block mt-1 bg-muted p-2 rounded"
+          >
+            <option value="">All years</option>
+            {years.map((y) => (
+              <option key={y}>{y}</option>
             ))}
+          </select>
+        </label>
+        <label className="text-xs">
+          Genre
+          <select
+            value={genre}
+            onChange={(e) => update({ genre: e.target.value })}
+            className="block mt-1 bg-muted p-2 rounded"
+          >
+            <option value="">All genres</option>
+            {MOVIE_GENRES.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs">
+          Release schedule
+          <select
+            value={status}
+            onChange={(e) => update({ status: e.target.value })}
+            className="block mt-1 bg-muted p-2 rounded"
+          >
+            <option value="">All dates</option>
+            <option value="upcoming">Coming soon</option>
+            <option value="past">Release date passed</option>
+          </select>
+        </label>
+        <button
+          onClick={() => update({ q: "", genre: "", year: "", status: "" })}
+          className="self-end text-xs underline p-2"
+        >
+          Reset filters
+        </button>
+      </fieldset>
+      {q && (
+        <p className="text-xs text-muted-foreground mb-4">
+          Genre and schedule filters apply to each search result page. Use Next
+          to browse more matches.
+        </p>
+      )}
+      {isLoading ? (
+        <p role="status" className="py-16 text-muted-foreground">
+          Loading movies…
+        </p>
+      ) : isError ? (
+        <p role="alert" className="py-16 text-muted-foreground">
+          Could not load movies.{" "}
+          <button
+            onClick={() => void refetch()}
+            className="text-accent underline"
+          >
+            Try again
+          </button>
+        </p>
+      ) : (
+        <>
+          {!data?.results.length ? (
+            <p className="py-12 text-muted-foreground">
+              No matching movies on this page. Try another page or clear a
+              filter.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+              {data.results.map((movie) => (
+                <article
+                  key={movie.id}
+                  className="rounded-xl border border-border bg-card overflow-hidden"
+                >
+                  <Link href={`/movies/${movie.id}`} className="block">
+                    <div className="aspect-[2/3] bg-muted">
+                      {movie.poster && (
+                        <img
+                          src={movie.poster}
+                          alt={movie.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="px-3 pt-3">
+                      <h2 className="text-sm font-semibold line-clamp-2">
+                        {movie.title}
+                      </h2>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {formatReleaseDate(movie.releaseDate)}
+                      </p>
+                      <p className="text-xs text-accent mt-2">View details</p>
+                    </div>
+                  </Link>
+                  <div className="p-3">
+                    <SaveTitleButton
+                      item={{
+                        id: movie.id,
+                        kind: "movie",
+                        title: movie.title,
+                        cover: movie.poster,
+                      }}
+                    />
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center gap-4 mt-6 text-sm">
+            <button
+              disabled={page <= 1}
+              onClick={() => update({ page: String(page - 1) })}
+              className="border border-border rounded px-3 py-2 disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span role="status">
+              Page {page} of {data?.pages || 1}
+            </span>
+            <button
+              disabled={page >= (data?.pages || 1)}
+              onClick={() => update({ page: String(page + 1) })}
+              className="border border-border rounded px-3 py-2 disabled:opacity-40"
+            >
+              Next
+            </button>
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

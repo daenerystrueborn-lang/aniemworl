@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, X, Heart, Loader2, Users } from "lucide-react";
@@ -33,12 +34,8 @@ interface CharacterDetail {
 }
 
 async function fetchTrendingCharacters(): Promise<CharacterListItem[]> {
-  try {
-    const { data } = await fetchTrendingCharactersAniList(20);
-    return data;
-  } catch {
-    return [];
-  }
+  const { data } = await fetchTrendingCharactersAniList(20);
+  return data;
 }
 
 async function fetchCharacterDetail(id: number): Promise<CharacterDetail> {
@@ -46,25 +43,24 @@ async function fetchCharacterDetail(id: number): Promise<CharacterDetail> {
 }
 
 function CharacterModal({ id, onClose }: { id: number; onClose: () => void }) {
-  const { data: c, isLoading } = useQuery<CharacterDetail>({
+  const trigger = useRef<HTMLElement | null>(typeof document !== "undefined" ? document.activeElement as HTMLElement : null);
+  const { data: c, isLoading, refetch } = useQuery<CharacterDetail>({
     queryKey: ["character-detail", id],
     queryFn: () => fetchCharacterDetail(id),
     staleTime: 10 * 60 * 1000,
   });
 
   return (
-    <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-6"
-      onClick={onClose}
-    >
-      <div
-        className="bg-card border border-border rounded-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {isLoading || !c ? (
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }} className="max-w-2xl max-h-[85vh] overflow-y-auto p-0 block" aria-describedby="strip-character-description">
+        <DialogTitle className="sr-only">{c?.name.full || "Character details"}</DialogTitle>
+        <DialogDescription id="strip-character-description" className="sr-only">Character biography and appearances.</DialogDescription>
+        {isLoading ? (
           <div className="flex items-center justify-center h-64">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
+        ) : !c ? (
+          <p role="alert" className="p-8 text-sm text-muted-foreground">Could not load character. <button onClick={() => void refetch()} className="underline">Try again</button></p>
         ) : (
           <div>
             <div className="relative">
@@ -78,6 +74,7 @@ function CharacterModal({ id, onClose }: { id: number; onClose: () => void }) {
                 </div>
               )}
               <button
+                aria-label="Close character details"
                 onClick={onClose}
                 className="absolute top-3 right-3 p-1.5 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors"
               >
@@ -140,8 +137,8 @@ function CharacterModal({ id, onClose }: { id: number; onClose: () => void }) {
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -149,7 +146,7 @@ export default function CharacterStrip() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
-  const { data: characters = [], isLoading } = useQuery<CharacterListItem[]>({
+  const { data: characters = [], isLoading, isError, refetch } = useQuery<CharacterListItem[]>({
     queryKey: ["characters-trending"],
     queryFn: fetchTrendingCharacters,
     staleTime: 15 * 60 * 1000,
@@ -167,6 +164,7 @@ export default function CharacterStrip() {
     );
   }
 
+  if (isError) return <p role="alert" className="text-xs text-muted-foreground py-4">Could not load characters. <button onClick={() => void refetch()} className="underline">Try again</button></p>;
   if (!characters.length) return null;
 
   return (
@@ -178,8 +176,9 @@ export default function CharacterStrip() {
 
       <div className="relative group/strip">
         <button
+          aria-label="Scroll characters left"
           onClick={() => scrollBy(-320)}
-          className="hidden sm:flex absolute left-0 top-1/2 -translate-y-1/2 z-10 items-center justify-center w-8 h-8 rounded-full bg-card border border-border shadow-md opacity-0 group-hover/strip:opacity-100 transition-opacity -translate-x-3"
+          className="hidden sm:flex absolute left-0 top-1/2 -translate-y-1/2 z-10 items-center justify-center w-8 h-8 rounded-full bg-card border border-border shadow-md opacity-0 group-hover/strip:opacity-100 focus-visible:opacity-100 transition-opacity -translate-x-3"
         >
           <ChevronLeft className="w-4 h-4 text-foreground" />
         </button>
@@ -214,8 +213,9 @@ export default function CharacterStrip() {
         </div>
 
         <button
+          aria-label="Scroll characters right"
           onClick={() => scrollBy(320)}
-          className="hidden sm:flex absolute right-0 top-1/2 -translate-y-1/2 z-10 items-center justify-center w-8 h-8 rounded-full bg-card border border-border shadow-md opacity-0 group-hover/strip:opacity-100 transition-opacity translate-x-3"
+          className="hidden sm:flex absolute right-0 top-1/2 -translate-y-1/2 z-10 items-center justify-center w-8 h-8 rounded-full bg-card border border-border shadow-md opacity-0 group-hover/strip:opacity-100 focus-visible:opacity-100 transition-opacity translate-x-3"
         >
           <ChevronRight className="w-4 h-4 text-foreground" />
         </button>

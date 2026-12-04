@@ -1,3 +1,4 @@
+import SaveTitleButton from "@/components/SaveTitleButton";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Calendar, Lock, Loader2 } from "lucide-react";
@@ -43,7 +44,7 @@ export default function AnticipatedReleases({ type }: { type: "anime" | "movies"
       ) : (
         <div className="flex gap-2.5 sm:gap-3 overflow-x-auto pb-2 -mx-1 px-1">
           {items.map(item => (
-            <Link key={item.id} href={item.href} className="group block shrink-0 w-32 sm:w-40">
+            <div key={item.id} className="shrink-0 w-32 sm:w-40"><Link href={item.href} className="group block">
               <div className="relative aspect-[2/3] rounded-xl overflow-hidden border border-border bg-muted mb-2 group-hover:border-accent/50 transition-colors">
                 {item.poster && <img src={item.poster} alt={item.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />}
                 <span className="absolute bottom-2 left-2 right-2 inline-flex items-center justify-center gap-1 rounded-md bg-black/80 text-white text-[10px] font-semibold py-1.5"><Lock className="w-3 h-3" /> Coming soon</span>
@@ -51,7 +52,7 @@ export default function AnticipatedReleases({ type }: { type: "anime" | "movies"
               <p className="text-xs font-semibold text-foreground line-clamp-2 leading-snug">{item.title}</p>
               <p className="text-[11px] text-accent mt-1">{item.release}</p>
               <span className="text-[10px] text-muted-foreground">View details</span>
-            </Link>
+            </Link><SaveTitleButton item={{ id: item.id, kind: type === "anime" ? "anime" : "movie", title: item.title, cover: item.poster }} /></div>
           ))}
         </div>
       )}

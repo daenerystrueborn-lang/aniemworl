@@ -34,8 +34,8 @@ export default function SplashScreen() {
   const [variant, setVariant] = useState<SplashVariant | null>(null);
 
   useEffect(() => {
-    if (sessionStorage.getItem(SESSION_KEY)) return;
-    sessionStorage.setItem(SESSION_KEY, "1");
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    try { if (sessionStorage.getItem(SESSION_KEY)) return; sessionStorage.setItem(SESSION_KEY, "1"); } catch { return; }
 
     setVariant(VARIANTS[Math.floor(Math.random() * VARIANTS.length)]);
     setVisible(true);

@@ -1,3 +1,4 @@
+import { readPlayerPreferences, savePlayerPreferences, readPlaybackPosition, savePlaybackPosition, resumePosition } from "@/lib/player-preferences";
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { getMiruSession, type MiruSession } from "@/lib/mirudl";
@@ -18,7 +19,14 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
   const [session, setSession] = useState<MiruSession | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [autoNext, setAutoNext] = useState(true);
+  const [autoNext, setAutoNext] = useState(() => readPlayerPreferences().autoNext);
+  const [subtitle, setSubtitle] = useState(() => readPlayerPreferences().subtitle);
+  const [attempt, setAttempt] = useState(0);
+  const [storageWarning, setStorageWarning] = useState("");
+  const [resumeMessage, setResumeMessage] = useState("");
+  useEffect(() => {
+    if (!savePlayerPreferences({ autoNext, subtitle })) setStorageWarning("Browser storage is unavailable. Preferences and resume may not be saved.");
+  }, [autoNext, subtitle]);
   const [alternate, setAlternate] = useState<{ animeId: string; episodeNumber: number; url: string; subtitles: SubtitleFile[] } | null>(null);
   const [subtitleMessage, setSubtitleMessage] = useState("");
   const [fileMessage, setFileMessage] = useState("");
@@ -28,17 +36,43 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
     setAlternate(null); setSubtitleMessage("");
   }, [animeId, episodeNumber, track]);
 
-  useEffect(() => { resumeAt.current = 0; }, [episodeId]);
+  useEffect(() => {
+    resumeAt.current = readPlaybackPosition(animeId, episodeNumber);
+    setResumeMessage(resumeAt.current ? `Resuming from ${Math.floor(resumeAt.current / 60)}:${String(Math.floor(resumeAt.current % 60)).padStart(2, "0")}` : "");
+  }, [animeId, episodeNumber]);
 
   useEffect(() => {
     const controller = new AbortController();
     let hls: import("hls.js").default | null = null;
     let removeMetadataListener = () => {};
+    let removeProgressListeners = () => {};
     const el = video.current;
     setSession(null); setError(""); setFileMessage("");
     const attached: HTMLTrackElement[] = [];
     const objectUrls: string[] = [];
     if (!episodeId || !el) { setLoading(false); return () => controller.abort(); }
+    if (!resumeAt.current) resumeAt.current = readPlaybackPosition(animeId, episodeNumber);
+    const prefs = readPlayerPreferences();
+    el.volume = prefs.volume; el.muted = prefs.muted;
+    let lastSave = 0;
+    const saveProgress = () => {
+      if (el.currentTime > 0 && !savePlaybackPosition(animeId, episodeNumber, el.currentTime, el.duration)) setStorageWarning("Playback position could not be saved on this browser.");
+    };
+    const onTime = () => { if (Date.now() - lastSave > 10000) { lastSave = Date.now(); saveProgress(); } };
+    const saveVolume = () => { savePlayerPreferences({ volume: el.volume, muted: el.muted }); };
+    const restore = () => {
+      const target = resumePosition(resumeAt.current, el.duration);
+      if (target) { try { el.currentTime = target; } catch { /* not seekable yet */ } }
+      resumeAt.current = 0;
+    };
+    el.addEventListener("loadedmetadata", restore, { once: true });
+    window.addEventListener("pagehide", saveProgress);
+    el.addEventListener("timeupdate", onTime); el.addEventListener("pause", saveProgress); el.addEventListener("volumechange", saveVolume);
+    removeProgressListeners = () => {
+      saveProgress();
+      window.removeEventListener("pagehide", saveProgress);
+      el.removeEventListener("loadedmetadata", restore); el.removeEventListener("timeupdate", onTime); el.removeEventListener("pause", saveProgress); el.removeEventListener("volumechange", saveVolume);
+    };
     setLoading(true);
     let failed = false;
     let ready = false;
@@ -103,7 +137,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
       setSession(result);
       const src = result.proxyHlsUrl;
       if (track === "sub" && result.subtitles.length) {
-        const selected = subtitleTrackIndex(result.subtitles.map((item) => ({ lang: item.lang, name: item.label, default: item.default })));
+        const selected = subtitleTrackIndex(result.subtitles.map((item) => ({ lang: item.lang, name: item.label, default: item.default })), subtitle);
         // Fetch through the server's signed proxy and normalize SRT to WebVTT.
         void Promise.allSettled(result.subtitles.map(async (item, index) => {
           const response = await fetch(item.url, { signal: controller.signal });
@@ -124,7 +158,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
       }
       const play = () => {
         if (controller.signal.aborted || failed) return;
-        if (resumeAt.current > 0) { try { el.currentTime = resumeAt.current; } catch { /* Not seekable yet */ } resumeAt.current = 0; }
+        if (el.readyState >= 1 && resumeAt.current > 0) restore();
         // Autoplay can be blocked by the browser; that is not a server failure.
         void el.play().catch(() => {});
       };
@@ -143,8 +177,8 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
         });
         hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_event, data) => {
           if (!hls || track !== "sub" || result.subtitles.length || !data.subtitleTracks.length) return;
-          hls.subtitleTrack = subtitleTrackIndex(data.subtitleTracks);
-          hls.subtitleDisplay = true;
+          hls.subtitleTrack = subtitleTrackIndex(data.subtitleTracks, subtitle);
+          hls.subtitleDisplay = subtitle !== "off";
         });
         hls.on(Hls.Events.ERROR, (_event, data) => { if (data.fatal) fail("Server 1 could not play this episode."); });
         hls.loadSource(src); hls.attachMedia(el);
@@ -152,8 +186,8 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
         const showSubtitles = () => {
           if (track !== "sub") return;
           const tracks = Array.from(el.textTracks).filter((item) => item.kind === "subtitles" || item.kind === "captions");
-          const selected = tracks.find((item) => /^(en|eng)(-|$)/i.test(item.language)) || tracks[0];
-          if (selected) selected.mode = "showing";
+          const selectedIndex = subtitleTrackIndex(tracks.map(item => ({ lang: item.language, name: item.label })), subtitle);
+          tracks.forEach((item, index) => { item.mode = index === selectedIndex ? "showing" : "disabled"; });
         };
         el.textTracks.addEventListener("addtrack", showSubtitles);
         el.src = src; el.addEventListener("loadedmetadata", play, { once: true });
@@ -163,27 +197,31 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
       } else fail("This browser does not support Server 1 playback.");
     }).catch((err) => { if (!controller.signal.aborted) fail(err instanceof Error ? err.message : "Server 1 could not load the episode."); });
     return () => {
-      controller.abort(); clearTimeout(timer); removeMetadataListener();
+      controller.abort(); clearTimeout(timer); removeMetadataListener(); removeProgressListeners();
       el.removeEventListener("canplay", onReady); el.removeEventListener("error", onMediaError);
       hls?.destroy(); attached.forEach((element) => element.remove()); objectUrls.forEach((url) => URL.revokeObjectURL(url));
       el.pause(); el.removeAttribute("src"); el.load();
     };
-  }, [episodeId, episodeNumber, animeId, malId, titles, track, quality, activeAlternate]);
+  }, [episodeId, episodeNumber, animeId, malId, titles, track, quality, activeAlternate, subtitle, attempt]);
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2 items-center">
         <label htmlFor="miru-track" className="text-xs text-muted-foreground">Language</label>
-        <select id="miru-track" value={track} onChange={(e) => { resumeAt.current = 0; onTrackChange(e.target.value as "sub" | "dub"); }} className="bg-card border border-border rounded-lg px-3 py-2 text-xs text-foreground"><option value="sub">Sub</option><option value="dub">Dub</option></select>
+        <select id="miru-track" value={track} onChange={(e) => { resumeAt.current = video.current?.currentTime || 0; onTrackChange(e.target.value as "sub" | "dub"); }} className="bg-card border border-border rounded-lg px-3 py-2 text-xs text-foreground"><option value="sub">Sub</option><option value="dub">Dub</option></select>
         <label htmlFor="miru-quality" className="text-xs text-muted-foreground">Quality</label>
         <select id="miru-quality" value={quality} onChange={(e) => { resumeAt.current = video.current?.currentTime || 0; onQualityChange(e.target.value); }} className="bg-card border border-border rounded-lg px-3 py-2 text-xs text-foreground">
           <option value="auto">Auto</option><option value="highest">Highest available</option>
           {[...new Set(["1080p", "720p", "480p", "360p", ...(quality !== "auto" && quality !== "highest" ? [quality] : []), ...(session?.variants.map((v) => v.label) || [])])].map((q) => <option key={q} value={q}>{q}</option>)}
         </select>
+        <label htmlFor="subtitle-language" className="text-xs text-muted-foreground">Subtitles</label>
+        <select id="subtitle-language" value={subtitle} onChange={e => { resumeAt.current = video.current?.currentTime || 0; setSubtitle(e.target.value); }} className="bg-card border border-border rounded-lg px-3 py-2 text-xs">
+          <option value="en">English</option><option value="ja">Japanese</option><option value="es">Spanish</option><option value="fr">French</option><option value="pt">Portuguese</option><option value="ar">Arabic</option><option value="off">Off (selectable tracks)</option>
+        </select>
         {session && !activeAlternate && <span className="text-xs text-muted-foreground">{session.selectedQuality}</span>}
       </div>
       <div className="relative aspect-video rounded-xl overflow-hidden bg-black border border-border">
-        <video ref={video} crossOrigin="anonymous" controls playsInline preload="auto" className="w-full h-full" onEnded={() => { if (autoNext && hasNext) onNext(); }} />
+        <video aria-label={`Video player for ${title}, episode ${episodeNumber}`} ref={video} crossOrigin="anonymous" controls playsInline preload="auto" className="w-full h-full" onEnded={() => { if (video.current) savePlaybackPosition(animeId, episodeNumber, video.current.duration, video.current.duration); if (autoNext && hasNext) onNext(); }} />
         {loading && <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 gap-2 text-muted-foreground"><Loader2 className="w-8 h-8 animate-spin" /><span className="text-xs">Loading Server 1...</span></div>}
         {!episodeId && <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground px-4 text-center">Select a matching title and episode to play.</div>}
       </div>
@@ -192,7 +230,9 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
         <span className="text-muted-foreground">Subtitle availability depends on the source.</span>
       </div>}
       {track === "sub" && (subtitleMessage || fileMessage) && <p role="status" className="text-xs text-muted-foreground">{fileMessage || subtitleMessage}</p>}
-      {error && <p role="alert" className="text-sm text-red-400 flex gap-2 items-start"><AlertCircle className="w-4 h-4 shrink-0" />{error}</p>}
+      {resumeMessage && <p role="status" className="text-xs text-muted-foreground">{resumeMessage} · Position is saved on this browser.</p>}
+      {storageWarning && <p role="status" className="text-xs text-yellow-400">{storageWarning}</p>}
+      {error && <div role="alert" className="text-sm text-red-400"><p className="flex gap-2 items-start"><AlertCircle className="w-4 h-4 shrink-0" />Stream unavailable: {error}</p><button onClick={() => setAttempt(value => value + 1)} className="mt-2 underline">Retry Server 1</button></div>}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <button type="button" onClick={onPrev} disabled={!hasPrev} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Previous</button>
         <button type="button" onClick={onNext} disabled={!hasNext} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Next</button>

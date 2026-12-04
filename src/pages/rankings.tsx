@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useLocation, useSearch } from "wouter";
+import { currentAnimeSeason, updateSearch } from "@/lib/browse-filters";
 import { useQuery } from "@tanstack/react-query";
 import { Star, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { fetchRankings as fetchRankingsAniList } from "../lib/anilist";
 
-const CATEGORIES = ["Anime", "Manhwa", "Movies", "Novels"] as const;
+const CATEGORIES = ["Anime", "Anime Movies"] as const;
 type Category = typeof CATEGORIES[number];
 
 const SORT_OPTIONS = [
@@ -14,29 +15,17 @@ const SORT_OPTIONS = [
 ] as const;
 type SortValue = typeof SORT_OPTIONS[number]["value"];
 
-// Current date: June 2026 → Spring season
-const CURRENT_YEAR = 2026;
-const CURRENT_SEASON = "SPRING";
-
-const TIMEFRAMES = [
-  { label: "All Time", year: null, season: null },
-  { label: "This Year", year: CURRENT_YEAR, season: null },
-  { label: "This Season", year: CURRENT_YEAR, season: CURRENT_SEASON },
-] as const;
-type TimeframeLabel = typeof TIMEFRAMES[number]["label"];
+const TIMEFRAME_LABELS = ["All Time", "This Year", "This Season"] as const;
+type TimeframeLabel = typeof TIMEFRAME_LABELS[number];
 
 const TYPE_MAP: Record<Category, string> = {
   Anime: "ANIME",
-  Manhwa: "MANGA",
-  Movies: "ANIME",
-  Novels: "MANGA",
+  "Anime Movies": "ANIME",
 };
 
 const FORMAT_MAP: Record<Category, string | null> = {
   Anime: null,
-  Manhwa: null,
-  Movies: "MOVIE",
-  Novels: null,
+  "Anime Movies": "MOVIE",
 };
 
 interface AnimeItem {
@@ -74,9 +63,19 @@ async function fetchRankings(p: FetchParams): Promise<AnimeItem[]> {
 }
 
 export default function RankingsPage() {
-  const [category, setCategory] = useState<Category>("Anime");
-  const [sort, setSort] = useState<SortValue>("SCORE_DESC");
-  const [timeframeLabel, setTimeframeLabel] = useState<TimeframeLabel>("All Time");
+  const { year, season } = currentAnimeSeason();
+  const TIMEFRAMES = [
+    { label: "All Time", year: null, season: null },
+    { label: "This Year", year, season: null },
+    { label: "This Season", year, season },
+  ];
+  const raw = useSearch();
+  const [location, navigate] = useLocation();
+  const params = new URLSearchParams(raw);
+  const category: Category = params.get("category") === "movies" ? "Anime Movies" : "Anime";
+  const sort: SortValue = SORT_OPTIONS.some(s => s.value === params.get("sort")) ? params.get("sort") as SortValue : "SCORE_DESC";
+  const timeframeLabel: TimeframeLabel = TIMEFRAME_LABELS.some(t => t === params.get("time")) ? params.get("time") as TimeframeLabel : "All Time";
+  const update = (patch: Record<string, string>) => navigate(`${location.split("?")[0]}${updateSearch(raw, patch)}`);
 
   const tf = TIMEFRAMES.find((t) => t.label === timeframeLabel)!;
   const apiType = TYPE_MAP[category];
@@ -90,7 +89,7 @@ export default function RankingsPage() {
     format,
   };
 
-  const { data, isLoading } = useQuery<AnimeItem[]>({
+  const { data, isLoading, isError, refetch } = useQuery<AnimeItem[]>({
     queryKey: ["rankings", fetchParams],
     queryFn: () => fetchRankings(fetchParams),
     staleTime: 3 * 60 * 1000,
@@ -103,7 +102,7 @@ export default function RankingsPage() {
       <div className="max-w-5xl mx-auto px-3 sm:px-6 pt-16 pb-20">
         <div className="mb-5 pt-4">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-0.5">Rankings</h1>
-          <p className="text-sm text-muted-foreground">Top-rated titles across all categories.</p>
+          <p className="text-sm text-muted-foreground">Top-rated anime and anime movies. Live-action movies are in the Movies catalog.</p>
         </div>
 
         {/* Filter bar — scrollable on mobile */}
@@ -113,7 +112,8 @@ export default function RankingsPage() {
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
-                onClick={() => setCategory(cat)}
+                aria-pressed={category === cat}
+                onClick={() => update({ category: cat === "Anime Movies" ? "movies" : "" })}
                 className={`px-3 py-1.5 rounded text-xs sm:text-sm font-medium transition-all whitespace-nowrap ${
                   category === cat ? "bg-card text-foreground border border-border shadow-sm" : "text-muted-foreground hover:text-foreground"
                 }`}
@@ -128,7 +128,8 @@ export default function RankingsPage() {
             {SORT_OPTIONS.map((s) => (
               <button
                 key={s.value}
-                onClick={() => setSort(s.value)}
+                aria-pressed={sort === s.value}
+                onClick={() => update({ sort: s.value })}
                 className={`px-3 py-1.5 rounded text-xs sm:text-sm font-medium transition-all whitespace-nowrap ${
                   sort === s.value ? "bg-card text-foreground border border-border shadow-sm" : "text-muted-foreground hover:text-foreground"
                 }`}
@@ -143,7 +144,8 @@ export default function RankingsPage() {
             {TIMEFRAMES.map((t) => (
               <button
                 key={t.label}
-                onClick={() => setTimeframeLabel(t.label)}
+                aria-pressed={timeframeLabel === t.label}
+                onClick={() => update({ time: t.label })}
                 className={`px-3 py-1.5 rounded text-xs sm:text-sm font-medium transition-all whitespace-nowrap ${
                   timeframeLabel === t.label ? "bg-card text-foreground border border-border shadow-sm" : "text-muted-foreground hover:text-foreground"
                 }`}
@@ -158,7 +160,7 @@ export default function RankingsPage() {
           <div className="flex items-center justify-center h-64">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
-        ) : items.length === 0 ? (
+        ) : isError ? (<div role="alert" className="py-12 text-sm text-muted-foreground">Could not load rankings. <button onClick={() => void refetch()} className="text-accent underline">Try again</button></div>) : items.length === 0 ? (
           <div className="text-center text-muted-foreground py-20 text-sm">No results for this filter combination.</div>
         ) : (
           <div className="border border-border rounded-xl overflow-hidden">

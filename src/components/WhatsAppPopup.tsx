@@ -9,16 +9,14 @@ export default function WhatsAppPopup() {
   useEffect(() => {
     // Show popup after 2 seconds
     const timer = setTimeout(() => {
-      if (!sessionStorage.getItem("wa-popup-dismissed")) {
-        setVisible(true);
-      }
+      try { if (!sessionStorage.getItem("wa-popup-dismissed")) setVisible(true); } catch { /* Keep optional popup hidden when storage is blocked. */ }
     }, 2000);
     return () => clearTimeout(timer);
   }, []);
 
   function dismiss() {
     setDismissed(true);
-    sessionStorage.setItem("wa-popup-dismissed", "1");
+    try { sessionStorage.setItem("wa-popup-dismissed", "1"); } catch { /* Still dismiss for this visit. */ }
     setVisible(false);
   }
 

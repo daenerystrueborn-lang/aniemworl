@@ -31,6 +31,7 @@ export default function PageTransition() {
   useEffect(() => {
     if (prevLocation.current === location) return;
     prevLocation.current = location;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setVisible(false); return; }
 
     setVisible(true);
     setFading(false);
@@ -50,6 +51,7 @@ export default function PageTransition() {
 
   return (
     <div
+      aria-hidden="true"
       className="fixed inset-0 z-[998] flex flex-col items-center justify-center bg-background pointer-events-none"
       style={{
         opacity: fading ? 0 : 1,
