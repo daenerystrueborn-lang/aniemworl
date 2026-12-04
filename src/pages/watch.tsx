@@ -1,3 +1,4 @@
+import { canPlayAnime, formatReleaseDate, type PartialReleaseDate } from "@/lib/release";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useLocation, useSearch, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -27,6 +28,7 @@ interface WikiDetail {
   genres: string[];
   format: string;
   status: string;
+  startDate: PartialReleaseDate | null;
   episodes: number | null;
   year: number | null;
   studios: string[];
@@ -282,11 +284,13 @@ export default function WatchPage() {
     enabled: !!id,
   });
 
+  const playable = !!anime && canPlayAnime(anime);
+
   const { data: seasons = [], isLoading: seasonsLoading, isError: seasonsError, refetch: refetchSeasons } = useQuery({
     queryKey: ["anime-seasons", id],
     queryFn: () => fetchAnimeSeasons(Number(id)),
     staleTime: 30 * 60 * 1000,
-    enabled: !!anime?.id,
+    enabled: playable,
   });
 
   const { data: fetchedEpisodes = [], isLoading: episodesLoading } = useQuery<Episode[]>({
@@ -304,7 +308,7 @@ export default function WatchPage() {
       return fetchEpisodes(anime!.id);
     },
     staleTime: 30 * 60 * 1000,
-    enabled: !!anime?.id,
+    enabled: playable,
   });
 
   const titles = useMemo(() => [anime?.title.english, anime?.title.romaji, anime?.title.native].filter((name): name is string => Boolean(name)), [anime]);
@@ -313,13 +317,14 @@ export default function WatchPage() {
     queryKey: ["mirudl-search", id, manualQuery, titles.join("|")],
     queryFn: ({ signal }) => withServerTimeout((requestSignal) => searchMiruTitles(manualQuery ? [manualQuery] : titles, requestSignal), signal),
     retry: (count, error) => count < 1 && !(error instanceof Error && error.message.includes("took too long")),
-    enabled: !!anime && playerMode === "mirudl" && titles.length > 0,
+    enabled: playable && playerMode === "mirudl" && titles.length > 0,
     staleTime: 10 * 60 * 1000,
   });
   const autoMatch = manualQuery ? null : exactMiruMatch(titles, miruMatches);
   const chosenMiru = chosenTitle?.watchId === id ? chosenTitle.title : autoMatch;
   const downloads = useEpisodeDownloads(id, anime?.title.display || "Anime", titles, chosenMiru, track, quality);
   function openDownload(ep: number) {
+    if (!playable) return;
     setDownloadDialogEp(ep);
     if (!downloads.states[ep]?.busy) void downloads.start(ep);
   }
@@ -345,7 +350,7 @@ export default function WatchPage() {
     queryKey: ["mirudl-episodes", chosenMiru?.id],
     queryFn: ({ signal }) => withServerTimeout((requestSignal) => getMiruEpisodes(chosenMiru!.id, requestSignal), signal),
     retry: (count, error) => count < 1 && !(error instanceof Error && error.message.includes("took too long")),
-    enabled: playerMode === "mirudl" && !!chosenMiru,
+    enabled: playable && playerMode === "mirudl" && !!chosenMiru,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -374,7 +379,7 @@ export default function WatchPage() {
   }, [playerMode]);
 
   const lookupFailure = server1Failure({
-    active: playerMode === "mirudl" && !!anime,
+    active: playable && playerMode === "mirudl",
     searchStatus: matchStatus,
     searching,
     manualSearch: !!manualQuery,
@@ -414,7 +419,7 @@ export default function WatchPage() {
   }, [hasNext, currentIndex, episodes, navigateToEp]);
 
   useEffect(() => {
-    if (!anime || !currentEp) return;
+    if (!anime || !playable || !currentEp) return;
     try {
       const history = JSON.parse(localStorage.getItem("watch-history") || "{}");
       history[id] = {
@@ -426,7 +431,7 @@ export default function WatchPage() {
       };
       localStorage.setItem("watch-history", JSON.stringify(history));
     } catch { /* ignore */ }
-  }, [id, currentEp, anime]);
+  }, [id, currentEp, anime, playable]);
 
   if (animeLoading) {
     return (
@@ -442,6 +447,20 @@ export default function WatchPage() {
         <AlertCircle className="w-10 h-10 text-destructive" />
         <p className="text-muted-foreground">Could not load anime.</p>
         <Link href="/" className="text-accent text-sm hover:underline">← Home</Link>
+      </div>
+    );
+  }
+
+  if (!playable) {
+    return (
+      <div className="min-h-screen bg-background pt-28 pb-20 px-4">
+        <div className="max-w-xl mx-auto rounded-xl border border-border bg-card p-6 text-center">
+          <h1 className="text-xl font-bold text-foreground">{anime.title.display}</h1>
+          <p className="mt-4 text-accent font-semibold">Not available to watch yet</p>
+          <p className="mt-2 text-sm text-muted-foreground">Release: {formatReleaseDate(anime.startDate, anime.year)}</p>
+          <p className="mt-3 text-sm text-muted-foreground">Playback unlocks after the official release is confirmed. Scheduled dates may change.</p>
+          <Link href={`/wiki/${anime.id}`} className="inline-block mt-5 text-sm text-accent hover:underline">View title details</Link>
+        </div>
       </div>
     );
   }

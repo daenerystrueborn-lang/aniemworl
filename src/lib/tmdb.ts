@@ -1,11 +1,8 @@
-// TMDB client — used only for the "Popular" browse list on the Movies page,
-// since OMDb has no discovery/trending endpoint (it's title-lookup only).
-// Search and single-movie detail lookups still go through OMDb (lib/omdb.ts);
-// this file's job is just to produce a real "what's popular right now" list
-// and map it into the same OmdbMovie shape the rest of movies.tsx expects,
-// so the existing player/card components don't need to change.
+import { isValidReleaseDate, todayUtc } from "./release.ts";
+// TMDB discovery and release verification. OMDb search results must be
+// checked against full TMDB metadata before any movie player is mounted.
 
-import type { OmdbMovie } from "./omdb";
+import type { OmdbMovie } from "./omdb.ts";
 
 // TMDB v3 API key — safe to use client-side (unlike the v4 read token or
 // account secrets), this is how TMDB's own docs expect it to be used.
@@ -50,6 +47,7 @@ async function toOmdbShape(m: TmdbMovie): Promise<OmdbMovie | null> {
     Title: m.title,
     Year: m.release_date ? m.release_date.slice(0, 4) : "",
     Type: "movie",
+    Released: m.release_date || undefined,
     Poster: m.poster_path ? `${TMDB_IMG_BASE}${m.poster_path}` : "N/A",
     imdbRating: m.vote_average ? m.vote_average.toFixed(1) : undefined,
     Plot: m.overview || undefined,
@@ -77,4 +75,60 @@ export async function fetchPopularMovies(page = 1): Promise<{ results: OmdbMovie
   } catch {
     return { results: [], total: 0 };
   }
+}
+
+
+export interface MovieDetails {
+  id: number;
+  title: string;
+  poster: string;
+  releaseDate: string | null;
+  status: string;
+  description: string;
+  imdbId: string | null;
+}
+
+function mapMovie(m: any): MovieDetails {
+  return {
+    id: m.id, title: m.title || "Unknown movie",
+    poster: m.poster_path ? `${TMDB_IMG_BASE}${m.poster_path}` : "",
+    releaseDate: m.release_date || null,
+    status: m.status || "", description: m.overview || "",
+    imdbId: m.imdb_id || null,
+  };
+}
+
+async function tmdbQuery(path: string, params: Record<string, string> = {}) {
+  const search = new URLSearchParams({ api_key: TMDB_KEY, ...params });
+  const res = await fetch(`${TMDB_BASE}${path}?${search}`);
+  if (!res.ok) throw new Error("Could not load movie information");
+  return res.json();
+}
+
+export async function fetchAnticipatedMovies(now = new Date()): Promise<MovieDetails[]> {
+  const tomorrow = new Date(now);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const data = await tmdbQuery("/discover/movie", {
+    sort_by: "popularity.desc", include_adult: "false", include_video: "false",
+    "primary_release_date.gte": todayUtc(tomorrow),
+  });
+  return (data.results ?? [])
+    .filter((m: TmdbMovie) => isValidReleaseDate(m.release_date) && m.release_date > todayUtc(now))
+    .slice(0, 16).map(mapMovie);
+}
+
+export async function fetchMovieDetails(id: string): Promise<MovieDetails> {
+  if (!/^[1-9]\d*$/.test(id)) throw new Error("Invalid movie ID");
+  return mapMovie(await tmdbQuery(`/movie/${id}`));
+}
+
+// Search results don't contain release status: verify it before mounting a player.
+export async function fetchMovieByImdb(imdbId: string): Promise<MovieDetails> {
+  if (!/^tt\d+$/.test(imdbId)) throw new Error("Invalid IMDb ID");
+  const data = await tmdbQuery(`/find/${imdbId}`, { external_source: "imdb_id" });
+  const match = data.movie_results?.[0];
+  if (!match?.id) throw new Error("Release information is unavailable for this movie");
+  const movie = await fetchMovieDetails(String(match.id));
+  if (movie.imdbId !== imdbId) throw new Error("Could not verify the movie identity");
+  return movie;
 }

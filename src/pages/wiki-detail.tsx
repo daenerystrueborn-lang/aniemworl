@@ -1,9 +1,10 @@
+import { canPlayAnime, formatReleaseDate, type PartialReleaseDate } from "@/lib/release";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "wouter";
 import {
-  Star, Users, Heart, Play, BookOpen, Calendar, Tv, ExternalLink,
-  ChevronLeft, Loader2, X, Droplets, Library, Check, ChevronDown, Download,
+  Star, Users, Heart, Play, Calendar, Tv, ExternalLink,
+  ChevronLeft, Loader2, X, Droplets, Library, Check, ChevronDown,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { fetchAnimeDetails, fetchCharacter as fetchCharacterAniList } from "../lib/anilist";
@@ -23,6 +24,7 @@ interface WikiDetail {
   favourites: number;
   format: string;
   status: string;
+  startDate: PartialReleaseDate | null;
   episodes: number | null;
   duration: number | null;
   chapters: number | null;
@@ -356,20 +358,20 @@ export default function WikiDetailPage() {
               {data.cover && <img src={data.cover} alt={data.title.display} className="w-full h-full object-cover" />}
             </div>
             <div className="mt-3 flex flex-col gap-2">
-              <Link
-                href={isRead ? `/wiki/${data.id}` : `/watch/${data.id}`}
-                className="w-full inline-flex items-center justify-center gap-2 bg-accent text-accent-foreground px-3 py-2 rounded text-xs font-semibold hover:bg-accent/90 transition-colors"
-              >
-                {isRead ? <><BookOpen className="w-3.5 h-3.5" /> Read Now</> : <><Play className="w-3.5 h-3.5 fill-accent-foreground" /> Watch Now</>}
-              </Link>
-              {isRead && (
+              {!isRead && (!canPlayAnime(data) ? (
+                <div className="rounded-lg border border-border bg-muted p-2 text-center">
+                  <p className="text-xs font-semibold text-accent">Coming soon</p>
+                  <p className="text-[11px] text-muted-foreground mt-1">{formatReleaseDate(data.startDate, data.year)}</p>
+                  <p className="text-[10px] text-muted-foreground mt-1">Watching unlocks after official release.</p>
+                </div>
+              ) : (
                 <Link
-                  href={`/downloads?q=${encodeURIComponent(data.title.display)}`}
-                  className="w-full inline-flex items-center justify-center gap-2 bg-muted border border-border text-foreground px-3 py-2 rounded text-xs font-semibold hover:bg-muted/70 transition-colors"
+                  href={`/watch/${data.id}`}
+                  className="w-full inline-flex items-center justify-center gap-2 bg-accent text-accent-foreground px-3 py-2 rounded text-xs font-semibold hover:bg-accent/90 transition-colors"
                 >
-                  <Download className="w-3.5 h-3.5" /> Download
+                  <Play className="w-3.5 h-3.5 fill-accent-foreground" /> Watch Now
                 </Link>
-              )}
+              ))}
               <LibraryButton mediaId={String(data.id)} animeTitle={data.title.display} animeCover={data.cover} isRead={isRead} />
             </div>
           </div>
@@ -406,7 +408,7 @@ export default function WikiDetailPage() {
                 data.status === "FINISHED" ? "bg-muted text-muted-foreground border border-border" :
                 "bg-yellow-500/15 text-yellow-400 border border-yellow-500/30"
               }`}>
-                {formatStatus(data.status)}
+                {isRead && data.status === "RELEASING" ? "Publishing" : formatStatus(data.status)}
               </span>
             </div>
 
@@ -445,17 +447,17 @@ export default function WikiDetailPage() {
         )}
 
         {/* Synopsis */}
-        {data.description && (
-          <section className="mb-10">
-            <h2 className="text-base font-bold text-foreground mb-3">Synopsis</h2>
-            <p className="text-sm text-muted-foreground leading-relaxed">{data.description}</p>
-          </section>
-        )}
+        <section className="mb-10">
+          <h2 className="text-base font-bold text-foreground mb-3">Synopsis</h2>
+          <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+            {data.description?.trim() || "No description is available from AniList yet."}
+          </p>
+        </section>
 
         {/* Characters */}
-        {allChars.length > 0 && (
-          <section className="mb-10">
-            <h2 className="text-base font-bold text-foreground mb-4">Characters</h2>
+        <section className="mb-10">
+          <h2 className="text-base font-bold text-foreground mb-4">Characters</h2>
+          {allChars.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
               {allChars.map((char) => (
                 <button
@@ -483,8 +485,10 @@ export default function WikiDetailPage() {
                 </button>
               ))}
             </div>
-          </section>
-        )}
+          ) : (
+            <p className="text-sm text-muted-foreground">No character information is available from AniList yet.</p>
+          )}
+        </section>
 
         {/* Tags */}
         {data.tags.length > 0 && (
@@ -542,7 +546,7 @@ export default function WikiDetailPage() {
         )}
 
         <a
-          href={`https://anilist.co/anime/${data.id}`}
+          href={`https://anilist.co/${isRead ? "manga" : "anime"}/${data.id}`}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
