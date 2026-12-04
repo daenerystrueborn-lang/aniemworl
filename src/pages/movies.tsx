@@ -4,13 +4,13 @@ import {
   ExternalLink, Info,
 } from "lucide-react";
 import { searchOmdb, type OmdbMovie } from "@/lib/omdb";
+import MoviePlayback from "@/components/MoviePlayback";
 import { fetchPopularMovies } from "@/lib/tmdb";
 
 const PLACEHOLDER_POSTER = "https://via.placeholder.com/300x450/1a1a1a/666?text=No+Poster";
 
 /* ─── Inline Player ─── */
 function InlinePlayer({ movie, onClose }: { movie: OmdbMovie; onClose: () => void }) {
-  const src = `https://proxy.garageband.rocks/embed/movie/${movie.imdbID}`;
   const poster =
     movie.Poster && movie.Poster !== "N/A" ? movie.Poster : PLACEHOLDER_POSTER;
   const playerRef = useRef<HTMLDivElement | null>(null);
@@ -72,13 +72,7 @@ function InlinePlayer({ movie, onClose }: { movie: OmdbMovie; onClose: () => voi
           {/* Video */}
           <div className="flex-1 min-w-0">
             <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-border shadow-2xl">
-              <iframe
-                key={movie.imdbID}
-                src={src}
-                className="absolute inset-0 w-full h-full"
-                allowFullScreen
-                allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-              />
+              <MoviePlayback key={movie.imdbID} imdbId={movie.imdbID} title={movie.Title} />
             </div>
             {/* Source note */}
             <p className="text-[10px] text-muted-foreground/40 mt-2 text-center">
@@ -197,7 +191,7 @@ function MovieCard({
         {!active && (
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-2.5">
             <div className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-accent text-accent-foreground text-xs font-semibold">
-              <Play className="w-3 h-3 fill-accent-foreground" /> Watch
+              <Play className="w-3 h-3 fill-accent-foreground" /> View / Watch
             </div>
           </div>
         )}
@@ -288,7 +282,7 @@ export default function MoviesPage() {
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-1">Movies</h1>
           <p className="text-sm text-muted-foreground mb-5">
-            Search any movie and watch it instantly, with no popups, right here on the page.
+            Search movies and view details. Playback is available only after official release.
           </p>
 
           {/* Search */}
@@ -332,7 +326,7 @@ export default function MoviesPage() {
           {playingMovie && (
             <p className="text-xs text-accent font-medium flex items-center gap-1">
               <Play className="w-3 h-3 fill-accent" />
-              Now playing: {playingMovie.Title}
+              Selected: {playingMovie.Title}
             </p>
           )}
         </div>

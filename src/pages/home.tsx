@@ -6,20 +6,22 @@ import {
   Loader2, ChevronLeft, Tv, Film, ArrowRight,
 } from "lucide-react";
 import { fetchTrending as fetchTrendingAniList } from "../lib/anilist";
+import AnticipatedReleases from "@/components/AnticipatedReleases";
+import { canPlayAnime, formatReleaseDate, type PartialReleaseDate } from "@/lib/release";
 import AiringSchedule from "@/components/AiringSchedule";
 import ContinueWatching from "@/components/ContinueWatching";
 
-const CATEGORIES = ["Anime", "Manhwa", "Movies", "Novels"] as const;
+const CATEGORIES = ["Anime", "Movies"] as const;
 type Category = typeof CATEGORIES[number];
 
 const TYPE_MAP: Record<Category, string> = {
-  Anime: "ANIME", Manhwa: "MANGA", Movies: "ANIME", Novels: "MANGA",
+  Anime: "ANIME", Movies: "ANIME",
 };
 const FORMAT_MAP: Record<Category, string | null> = {
-  Anime: null, Manhwa: null, Movies: "MOVIE", Novels: null,
+  Anime: null, Movies: "MOVIE",
 };
 const IS_READ: Record<Category, boolean> = {
-  Anime: false, Manhwa: true, Movies: false, Novels: true,
+  Anime: false, Movies: false,
 };
 
 interface AnimeItem {
@@ -34,6 +36,8 @@ interface AnimeItem {
   chapters: number | null;
   year: number | null;
   description: string;
+  status: string;
+  startDate: PartialReleaseDate | null;
 }
 
 async function fetchTrending(type: string, format?: string | null, status?: string | null, perPage = 12): Promise<AnimeItem[]> {
@@ -229,7 +233,7 @@ function Top10Card({ item, rank }: { item: AnimeItem; rank: number }) {
 
 /* ─── MediaCard ─── */
 function MediaCard({ item, isRead, delay = 0 }: { item: AnimeItem; isRead: boolean; delay?: number }) {
-  const href = isRead ? `/wiki/${item.id}` : `/watch/${item.id}`;
+  const href = isRead || !canPlayAnime(item) ? `/wiki/${item.id}` : `/watch/${item.id}`;
   return (
     <BlurFade delay={delay} className="shrink-0 w-32 sm:w-40">
       <Link href={href} className="block group cursor-pointer">
@@ -253,7 +257,7 @@ function MediaCard({ item, isRead, delay = 0 }: { item: AnimeItem; isRead: boole
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-center pb-3">
             <div className="bg-accent rounded-full p-2 shadow-lg shadow-accent/30 scale-90 group-hover:scale-100 transition-transform">
-              {isRead ? <BookOpen className="w-4 h-4 text-accent-foreground" /> : <Play className="w-4 h-4 text-accent-foreground fill-accent-foreground" />}
+              {!canPlayAnime(item) && !isRead ? <Lock className="w-4 h-4 text-accent-foreground" /> : isRead ? <BookOpen className="w-4 h-4 text-accent-foreground" /> : <Play className="w-4 h-4 text-accent-foreground fill-accent-foreground" />}
             </div>
           </div>
         </div>
@@ -417,9 +421,9 @@ export default function HomePage() {
                 <ScoreBadge score={hero.score} />
               </div>
               <div className="flex items-center gap-2 sm:gap-3">
-                <Link href={isRead ? `/wiki/${hero.id}` : `/watch/${hero.id}`}
+                <Link href={isRead || !canPlayAnime(hero) ? `/wiki/${hero.id}` : `/watch/${hero.id}`}
                   className="inline-flex items-center gap-1.5 sm:gap-2 bg-foreground text-background px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-bold hover:bg-foreground/90 hover:scale-105 active:scale-95 transition-all shadow-lg">
-                  {isRead ? <><BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Read Now</>
+                  {!isRead && !canPlayAnime(hero) ? <><Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Coming soon · {formatReleaseDate(hero.startDate, hero.year)}</> : isRead ? <><BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Read Now</>
                     : <><Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-background" /> Watch Now</>}
                 </Link>
                 <Link href={`/wiki/${hero.id}`}
@@ -438,6 +442,9 @@ export default function HomePage() {
         <FadeIn>
           <ContinueWatching />
         </FadeIn>
+
+        <FadeIn><AnticipatedReleases type="anime" /></FadeIn>
+        <FadeIn delay={50}><AnticipatedReleases type="movies" /></FadeIn>
 
         {/* ── Airing Now Row ── */}
         <FadeIn>

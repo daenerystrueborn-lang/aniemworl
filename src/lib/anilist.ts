@@ -1,3 +1,4 @@
+import type { PartialReleaseDate } from "./release.ts";
 import { collectSeasonChain, labelSeasons, type SeasonMedia } from "./anime-seasons.ts";
 
 // Direct-to-AniList client. Runs entirely in the browser — no backend needed.
@@ -53,6 +54,8 @@ const MEDIA_FIELDS = `
   episodes
   chapters
   seasonYear
+  status
+  startDate { year month day }
   description(asHtml: false)
   popularity
 `;
@@ -70,6 +73,8 @@ export interface AnimeMedia {
   year: number | null;
   description: string;
   popularity: number;
+  status: string;
+  startDate: PartialReleaseDate | null;
 }
 
 function mapMedia(m: Record<string, any>): AnimeMedia {
@@ -83,7 +88,9 @@ function mapMedia(m: Record<string, any>): AnimeMedia {
     format: m.format || "",
     episodes: m.episodes ?? null,
     chapters: m.chapters ?? null,
-    year: m.seasonYear ?? null,
+    year: m.startDate?.year ?? m.seasonYear ?? null,
+    status: m.status || "",
+    startDate: m.startDate ?? null,
     description: m.description || "",
     popularity: m.popularity ?? 0,
   };
@@ -139,6 +146,20 @@ export async function fetchTrending(opts: {
 
   const json = await anilistQuery(query, variables);
   return { data: (json.data?.Page?.media ?? []).map(mapMedia) };
+}
+
+// Most anticipated upcoming titles, ranked by audience popularity.
+export async function fetchAnticipatedAnime(): Promise<AnimeMedia[]> {
+  const json = await anilistQuery(`
+    query {
+      Page(perPage: 16) {
+        media(type: ANIME, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) {
+          ${MEDIA_FIELDS}
+        }
+      }
+    }
+  `, {});
+  return (json.data?.Page?.media ?? []).map(mapMedia);
 }
 
 // ── /anime/rankings ──────────────────────────────────────────────
@@ -248,6 +269,7 @@ export async function fetchAnimeDetails(id: number) {
         chapters
         volumes
         seasonYear
+        startDate { year month day }
         season
         source
         studios(isMain: true) { nodes { name } }
@@ -286,7 +308,7 @@ export async function fetchAnimeDetails(id: number) {
     },
     cover: m.coverImage?.extraLarge || m.coverImage?.large || "",
     banner: m.bannerImage || "",
-    description: (m.description || "").replace(/<[^>]*>/g, ""),
+    description: (m.description || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n\n").replace(/<[^>]*>/g, "").trim(),
     genres: m.genres || [],
     tags: (m.tags || []).slice(0, 8).map((t: any) => ({ name: t.name, rank: t.rank })),
     score: m.averageScore ?? null,
@@ -299,7 +321,8 @@ export async function fetchAnimeDetails(id: number) {
     duration: m.duration ?? null,
     chapters: m.chapters ?? null,
     volumes: m.volumes ?? null,
-    year: m.seasonYear ?? null,
+    year: m.startDate?.year ?? m.seasonYear ?? null,
+    startDate: (m.startDate ?? null) as PartialReleaseDate | null,
     season: m.season ?? null,
     source: m.source ?? null,
     studios: (m.studios?.nodes || []).map((s: any) => s.name),

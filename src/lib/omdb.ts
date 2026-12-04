@@ -14,6 +14,7 @@ export interface OmdbMovie {
   Actors?: string;
   Runtime?: string;
   Rated?: string;
+  Released?: string;
   totalSeasons?: string;
 }
 
