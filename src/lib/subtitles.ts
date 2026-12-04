@@ -1,5 +1,9 @@
 /** Prefer English, then the provider's default, then any available track. */
-export function subtitleTrackIndex(tracks: { lang?: string; name?: string; default?: boolean }[]): number {
+export function subtitleTrackIndex(tracks: { lang?: string; name?: string; default?: boolean }[], preferred = "en"): number {
+  if (preferred === "off") return -1;
+  const language = preferred.toLowerCase().split("-")[0];
+  const preferredIndex = tracks.findIndex(track => (track.lang || "").toLowerCase().split("-")[0] === language);
+  if (preferredIndex >= 0) return preferredIndex;
   const english = tracks.findIndex((track) => /^(en|eng)(-|$)/i.test(track.lang || "") || /english/i.test(track.name || ""));
   if (english >= 0) return english;
   const fallback = tracks.findIndex((track) => track.default);

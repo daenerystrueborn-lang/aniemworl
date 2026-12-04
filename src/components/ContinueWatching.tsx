@@ -1,3 +1,4 @@
+import { readPlaybackPosition } from "@/lib/player-preferences";
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { History, Play, ChevronRight, X } from "lucide-react";
@@ -72,6 +73,7 @@ function HistoryCard({
   onRemove: (id: string) => void;
 }) {
   const poster = entry.animeImage || entry.cover;
+  const position = readPlaybackPosition(id, entry.episodeNumber);
 
   return (
     <BlurFade delay={0} className="shrink-0 w-32 sm:w-36 group relative">
@@ -126,6 +128,7 @@ function HistoryCard({
             Episode {entry.episodeNumber}
             {entry.totalEpisodes ? ` / ${entry.totalEpisodes}` : ""}
           </p>
+          {position > 0 && <p className="text-[10px] text-accent mt-1">Resume at {Math.floor(position / 60)}:{String(Math.floor(position % 60)).padStart(2, "0")}</p>}
           <ProgressBar current={entry.episodeNumber} total={entry.totalEpisodes} />
         </div>
       </Link>

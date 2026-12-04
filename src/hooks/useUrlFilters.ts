@@ -1,0 +1,26 @@
+import { useEffect, useState } from "react";
+import { useLocation, useSearch } from "wouter";
+import { parseFilters, updateSearch } from "@/lib/browse-filters";
+
+export function useUrlFilters() {
+  const raw = useSearch();
+  const [location, navigate] = useLocation();
+  const filters = parseFilters(raw);
+  const [input, setInput] = useState(filters.q);
+  useEffect(() => {
+    setInput(filters.q);
+  }, [filters.q]);
+  const update = (patch: Record<string, string>, replace = false) => {
+    if (Object.prototype.hasOwnProperty.call(patch, "q")) setInput(patch.q);
+    navigate(`${location.split("?")[0]}${updateSearch(raw, patch)}`, {
+      replace,
+    });
+  };
+  // Cancel pending edits on navigation/filter changes; back/forward remains authoritative.
+  useEffect(() => {
+    if (input === filters.q) return;
+    const timer = setTimeout(() => update({ q: input }, true), 350);
+    return () => clearTimeout(timer);
+  }, [input, raw, location]);
+  return { filters, input, setInput, update };
+}

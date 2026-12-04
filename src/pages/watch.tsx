@@ -1,7 +1,9 @@
+import { readPlayerPreferences, savePlayerPreferences } from "@/lib/player-preferences";
+import AvailabilityBadge from "@/components/AvailabilityBadge";
 import { canPlayAnime, formatReleaseDate, type PartialReleaseDate } from "@/lib/release";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useLocation, useSearch, Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronLeft, ChevronRight, Loader2, AlertCircle,
   Search, List, Grid3X3, Image as ImageIcon, Play, Download,
@@ -239,12 +241,15 @@ function IFramePlayer({ anilistId, episodeNumber, track, onTrackChange }: {
           onError={() => { if (timer.current) clearTimeout(timer.current); setLoading(false); setError(true); }}
         />
       </div>
-      {error && <p role="alert" className="text-xs text-red-400">Server 2 did not load. <button type="button" className="underline" onClick={() => setAttempt((value) => value + 1)}>Try again</button> or choose Server 1.</p>}
+      <p className="text-xs text-muted-foreground">Embedded players manage their own resume, quality, and subtitle settings. Only the language preference carries over here.</p>
+      <button onClick={() => { setLoading(false); setError(true); }} className="text-xs text-muted-foreground underline">Playback not working?</button>
+      {error && <p role="alert" className="text-xs text-red-400">Stream unavailable: Server 2 did not load. <button type="button" className="underline" onClick={() => setAttempt((value) => value + 1)}>Try again</button> or choose Server 1.</p>}
     </div>
   );
 }
 
 export default function WatchPage() {
+  const queryClient = useQueryClient();
   const params = useParams<{ id: string }>();
   const [location, setLocation] = useLocation();
   const id = params.id;
@@ -259,7 +264,7 @@ export default function WatchPage() {
   useEffect(() => {
     setCurrentEp(episodeFromSearch());
   }, [id, search]);
-  const [track, setTrack] = useState<"sub" | "dub">("sub");
+  const [track, setTrack] = useState<"sub" | "dub">(() => readPlayerPreferences().track);
   const [failoverMessage, setFailoverMessage] = useState("");
   const [playerMode, setPlayerMode] = useState<"mirudl" | "original">("mirudl");
   const [chosenTitle, setChosenTitle] = useState<{ watchId: string; title: MiruTitle } | null>(() => {
@@ -268,7 +273,8 @@ export default function WatchPage() {
       return saved && typeof saved.id === "string" && typeof saved.title === "string" ? { watchId: id, title: saved } : null;
     } catch { return null; }
   });
-  const [quality, setQuality] = useState("auto");
+  const [quality, setQuality] = useState(() => readPlayerPreferences().quality);
+  useEffect(() => { savePlayerPreferences({ track, quality }); }, [track, quality]);
   const [downloadDialogEp, setDownloadDialogEp] = useState<number | null>(null);
   useEffect(() => { setDownloadDialogEp(null); }, [id]);
   const [titleChoice, setTitleChoice] = useState<{ provider: MiruTitle; candidates: TitleCandidate[] } | null>(null);
@@ -277,7 +283,7 @@ export default function WatchPage() {
   const [searchInput, setSearchInput] = useState("");
   const [manualSearch, setManualSearch] = useState<{ watchId: string; query: string } | null>(null);
 
-  const { data: anime, isLoading: animeLoading, isError: animeError } = useQuery<WikiDetail>({
+  const { data: anime, isLoading: animeLoading, isError: animeError, refetch: recheckRelease } = useQuery<WikiDetail>({
     queryKey: ["wiki-detail", id],
     queryFn: () => fetchDetails(id),
     staleTime: 10 * 60 * 1000,
@@ -353,6 +359,17 @@ export default function WatchPage() {
     enabled: playable && playerMode === "mirudl" && !!chosenMiru,
     staleTime: 10 * 60 * 1000,
   });
+
+  function changeServer(value: "mirudl" | "original") {
+    setFailoverMessage("");
+    if (value === "mirudl") {
+      // Clear confirmed failures before re-enabling these queries, otherwise
+      // cached error state immediately sends the user back to Server 2.
+      void queryClient.resetQueries({ queryKey: ["mirudl-search", id] });
+      if (chosenMiru) void queryClient.resetQueries({ queryKey: ["mirudl-episodes", chosenMiru.id] });
+    }
+    setPlayerMode(value);
+  }
 
   const originalEpisodes = useMemo(() => {
     if (fetchedEpisodes.length > 0) return fetchedEpisodes;
@@ -459,6 +476,7 @@ export default function WatchPage() {
           <p className="mt-4 text-accent font-semibold">Not available to watch yet</p>
           <p className="mt-2 text-sm text-muted-foreground">Release: {formatReleaseDate(anime.startDate, anime.year)}</p>
           <p className="mt-3 text-sm text-muted-foreground">Playback unlocks after the official release is confirmed. Scheduled dates may change.</p>
+          <button onClick={() => void recheckRelease()} className="block mx-auto mt-4 text-sm text-accent underline">Recheck release status</button>
           <Link href={`/wiki/${anime.id}`} className="inline-block mt-5 text-sm text-accent hover:underline">View title details</Link>
         </div>
       </div>
@@ -469,6 +487,7 @@ export default function WatchPage() {
 
   return (
     <div className="min-h-screen bg-background pt-16 pb-10">
+      <div className="max-w-7xl mx-auto px-4 py-2"><AvailabilityBadge state="released" /><p className="text-xs text-muted-foreground mt-1">Official release confirmed. Stream availability depends on the episode and source.</p></div>
       <Dialog open={downloadDialogEp !== null} onOpenChange={(open) => { if (!open) setDownloadDialogEp(null); }}>
         <DialogContent>
           <DialogHeader>
@@ -504,11 +523,11 @@ export default function WatchPage() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <label htmlFor="watch-source" className="text-muted-foreground">Server</label>
-              <select id="watch-source" value={playerMode} onChange={(e) => { setFailoverMessage(""); setPlayerMode(e.target.value as "mirudl" | "original"); }} className="bg-card border border-border rounded-lg px-3 py-2 text-foreground">
+              <select id="watch-source" value={playerMode} onChange={(e) => changeServer(e.target.value as "mirudl" | "original")} className="bg-card border border-border rounded-lg px-3 py-2 text-foreground">
                 <option value="mirudl">Server 1</option><option value="original">Server 2</option>
               </select>
             </div>
-            {failoverMessage && <p role="status" className="text-xs text-muted-foreground">{failoverMessage}</p>}
+            {failoverMessage && <p role="status" className="text-xs text-muted-foreground">{failoverMessage} <button onClick={() => changeServer("mirudl")} className="text-accent underline">Retry Server 1</button></p>}
             {playerMode === "mirudl" ? (
               <>
                 {matching && <p className="text-xs text-muted-foreground">Finding this anime on Server 1...</p>}
@@ -517,7 +536,7 @@ export default function WatchPage() {
                   <div className="bg-card border border-border rounded-xl p-3 space-y-2">
                     <p className="text-xs text-muted-foreground">Select the matching title on Server 1 to avoid playing the wrong season.</p>
                     <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (searchInput.trim()) { setTitleChoice(null); setTitleChoiceError(""); setChosenTitle(null); setManualSearch({ watchId: id, query: searchInput.trim() }); } }}>
-                      <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search Server 1" className="bg-muted border border-border rounded px-2 py-1.5 text-xs text-foreground flex-1 min-w-0" />
+                      <input aria-label="Search Server 1 titles" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search Server 1" className="bg-muted border border-border rounded px-2 py-1.5 text-xs text-foreground flex-1 min-w-0" />
                       <button className="bg-accent text-accent-foreground rounded px-3 py-1.5 text-xs">Search</button>
                     </form>
                     {titleChoiceLoading && <p role="status" className="text-xs text-muted-foreground">Finding matching anime information...</p>}

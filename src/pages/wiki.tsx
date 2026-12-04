@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearch } from "wouter";
+import { Link } from "wouter";
+import { useUrlFilters } from "@/hooks/useUrlFilters";
+import BrowseFilters from "@/components/BrowseFilters";
+import { browseMedia } from "@/lib/browse-media";
 import { Search, Star, Loader2, TrendingUp, X } from "lucide-react";
-import { searchAnime, fetchTrending as fetchTrendingAniList } from "../lib/anilist";
 import CharacterStrip from "../components/CharacterStrip";
 
 interface AnimeItem {
@@ -17,57 +18,17 @@ interface AnimeItem {
   year: number | null;
 }
 
-async function fetchMedia(q: string, type: string, genre: string): Promise<AnimeItem[]> {
-  const mediaType = type === "MANGA" ? "MANGA" : "ANIME";
-  if (q.trim()) {
-    const { data } = await searchAnime({ q, type: mediaType, perPage: 24, genre: genre || null });
-    return data;
-  }
-  if (genre) {
-    const { data } = await searchAnime({ type: mediaType, perPage: 24, genre });
-    return data;
-  }
-  const { data } = await fetchTrendingAniList({ type: mediaType, perPage: 24 });
-  return data;
-}
-
 const TYPES = ["Anime", "Manga"] as const;
-type MediaType = typeof TYPES[number];
-const TYPE_MAP: Record<MediaType, string> = { Anime: "ANIME", Manga: "MANGA" };
 
 export default function WikiPage() {
-  const rawSearch = useSearch();
-  const params = new URLSearchParams(rawSearch);
-  const qParam = params.get("q") ?? "";
-  const genreParam = params.get("genre") ?? "";
-
-  const [search, setSearch] = useState(qParam);
-  const [debouncedSearch, setDebouncedSearch] = useState(qParam);
-  const [genre, setGenre] = useState(genreParam);
-  const [mediaType, setMediaType] = useState<MediaType>("Anime");
-  const [timer, setTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (qParam) { setSearch(qParam); setDebouncedSearch(qParam); }
-    if (genreParam) setGenre(genreParam);
-  }, [qParam, genreParam]);
-
+  const { filters, input: search, setInput: handleInput, update } = useUrlFilters();
+  const debouncedSearch = filters.q;
+  const genre = filters.genre;
+  const mediaType = filters.type === "MANGA" ? "Manga" : "Anime";
   const { data, isLoading, isError, refetch } = useQuery<AnimeItem[]>({
-    queryKey: ["wiki-search", debouncedSearch, mediaType, genre],
-    queryFn: () => fetchMedia(debouncedSearch, TYPE_MAP[mediaType], genre),
-    staleTime: 2 * 60 * 1000,
+    queryKey: ["wiki-search", filters], queryFn: () => browseMedia(filters), staleTime: 2 * 60 * 1000,
   });
-
-  function handleInput(val: string) {
-    setSearch(val);
-    if (timer) clearTimeout(timer);
-    const t = setTimeout(() => setDebouncedSearch(val), 350);
-    setTimer(t);
-  }
-
-  function clearGenre() {
-    setGenre("");
-  }
+  const clearGenre = () => update({ genre: "" });
 
   const showing = debouncedSearch ? `Results for "${debouncedSearch}"` : genre ? `${genre} ${mediaType}` : `Trending ${mediaType}`;
 
@@ -85,6 +46,7 @@ export default function WikiPage() {
           <div className="relative flex-1 min-w-[180px] max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
             <input
+              aria-label="Search Wiki titles"
               type="search"
               placeholder="Search titles…"
               value={search}
@@ -96,7 +58,8 @@ export default function WikiPage() {
             {TYPES.map((t) => (
               <button
                 key={t}
-                onClick={() => setMediaType(t)}
+                aria-pressed={mediaType === t}
+                onClick={() => update({ type: t === "Manga" ? "MANGA" : "", format: "" })}
                 className={`px-3 sm:px-4 py-1.5 rounded text-sm font-medium transition-all ${
                   mediaType === t ? "bg-card text-foreground border border-border shadow-sm" : "text-muted-foreground hover:text-foreground"
                 }`}
@@ -107,12 +70,14 @@ export default function WikiPage() {
           </div>
         </div>
 
+        <BrowseFilters filters={filters} update={update} manga={filters.type === "MANGA"} />
+
         {/* Active genre filter chip */}
         {genre && (
           <div className="mb-4 flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 bg-accent/15 border border-accent/30 text-accent text-xs font-semibold px-3 py-1 rounded-full">
               {genre}
-              <button onClick={clearGenre} className="hover:text-accent/70 transition-colors ml-0.5">
+              <button aria-label="Remove genre filter" onClick={clearGenre} className="hover:text-accent/70 transition-colors ml-0.5">
                 <X className="w-3 h-3" />
               </button>
             </span>

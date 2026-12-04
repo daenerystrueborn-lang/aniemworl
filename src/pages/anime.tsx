@@ -1,260 +1,167 @@
-import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Search, Play, Star, Filter, X, Loader2, Tv } from "lucide-react";
-import { searchAnime, fetchTrending as fetchTrendingAniList } from "../lib/anilist";
-
-interface AnimeItem {
-  id: number;
-  title: string;
-  cover: string;
-  genres: string[];
-  score: number | null;
-  format: string;
-  episodes: number | null;
-  year: number | null;
-  description: string;
-}
-
-const CATEGORIES = [
-  { id: "trending", label: "Trending" },
-  { id: "airing", label: "Airing Now" },
-  { id: "movies", label: "Movies" },
-  { id: "ova", label: "OVA & Specials" },
-] as const;
-type CategoryId = typeof CATEGORIES[number]["id"];
-
-const GENRES = [
-  "Action", "Adventure", "Comedy", "Drama", "Fantasy",
-  "Horror", "Mystery", "Romance", "Sci-Fi", "Slice of Life",
-  "Sports", "Supernatural", "Thriller", "Historical", "Psychological",
-  "Mecha", "Music", "Isekai", "Military", "School",
-];
-
-async function fetchAnime(
-  category: CategoryId,
-  genre?: string | null,
-  search?: string,
-): Promise<AnimeItem[]> {
-  try {
-    if (search?.trim()) {
-      const { data } = await searchAnime({ q: search.trim(), type: "ANIME", perPage: 24, genre });
-      return data;
-    }
-    const { data } = await fetchTrendingAniList({
-      type: "ANIME",
-      perPage: 24,
-      genre: genre ?? null,
-      status: category === "airing" ? "RELEASING" : null,
-      format: category === "movies" ? "MOVIE" : category === "ova" ? "OVA" : null,
-    });
-    return data;
-  } catch {
-    return [];
-  }
-}
-
-function AnimeCard({ item }: { item: AnimeItem }) {
-  return (
-    <div className="group relative bg-card border border-border rounded-xl overflow-hidden hover:border-accent/40 hover:shadow-lg transition-all duration-200">
-      <div className="aspect-[2/3] overflow-hidden bg-muted relative">
-        {item.cover ? (
-          <img
-            src={item.cover}
-            alt={item.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            loading="lazy"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <Tv className="w-8 h-8 text-muted-foreground/30" />
-          </div>
-        )}
-        {item.score && (
-          <div className="absolute top-1.5 left-1.5 flex items-center gap-0.5 bg-black/75 text-yellow-400 text-[10px] font-bold px-1.5 py-0.5 rounded">
-            <Star className="w-2.5 h-2.5 fill-yellow-400" />
-            {(item.score / 10).toFixed(1)}
-          </div>
-        )}
-        {item.format && (
-          <div className="absolute top-1.5 right-1.5 bg-accent text-accent-foreground text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide">
-            {item.format}
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-2.5">
-          <Link
-            href={`/watch/${item.id}`}
-            className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-accent text-accent-foreground text-xs font-semibold hover:bg-accent/90 transition-colors"
-          >
-            <Play className="w-3 h-3 fill-accent-foreground" /> Watch Now
-          </Link>
-        </div>
-      </div>
-      <div className="p-2.5">
-        <p className="text-xs sm:text-sm font-semibold text-foreground line-clamp-2 leading-snug mb-1">
-          {item.title}
-        </p>
-        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-          {item.year && <span>{item.year}</span>}
-          {item.year && item.episodes && <span>·</span>}
-          {item.episodes && <span>{item.episodes} eps</span>}
-          {!item.year && !item.episodes && item.genres[0] && <span>{item.genres[0]}</span>}
-        </div>
-      </div>
-    </div>
-  );
-}
+import { Loader2, Star } from "lucide-react";
+import { useUrlFilters } from "@/hooks/useUrlFilters";
+import { browseMedia } from "@/lib/browse-media";
+import { canPlayAnime, animeReleaseState } from "@/lib/release";
+import BrowseFilters from "@/components/BrowseFilters";
+import AvailabilityBadge from "@/components/AvailabilityBadge";
+import SaveTitleButton from "@/components/SaveTitleButton";
 
 export default function AnimePage() {
-  const [category, setCategory] = useState<CategoryId>("trending");
-  const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
-  const [genreOpen, setGenreOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  function handleSearchChange(val: string) {
-    setSearch(val);
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setDebouncedSearch(val), 400);
-  }
-
-  const { data, isLoading } = useQuery<AnimeItem[]>({
-    queryKey: ["anime-browse", category, selectedGenre, debouncedSearch],
-    queryFn: () => fetchAnime(category, selectedGenre, debouncedSearch),
+  const { filters, input, setInput, update } = useUrlFilters();
+  const effective = {
+    ...filters,
+    type: "ANIME" as const,
+    format: ["MANGA", "NOVEL", "ONE_SHOT"].includes(filters.format)
+      ? ""
+      : filters.format,
+  };
+  const {
+    data: items = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ["anime-browse", effective],
+    queryFn: () => browseMedia(effective),
     staleTime: 5 * 60 * 1000,
   });
-
-  const items = data ?? [];
-
   return (
-    <div className="min-h-screen bg-background pt-14">
-      {/* Header banner */}
-      <div className="relative overflow-hidden border-b border-border">
-        <div
-          className="absolute inset-0 opacity-10"
-          style={{ background: "radial-gradient(ellipse at 60% 50%, hsl(var(--accent)), transparent 70%)" }}
-        />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-          <div className="flex items-center gap-2 mb-1.5">
-            <Tv className="w-4 h-4 text-accent" />
-            <span className="text-accent text-[10px] sm:text-xs font-semibold uppercase tracking-widest">Browse</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-1">Anime</h1>
-          <p className="text-sm text-muted-foreground mb-5">
-            Thousands of titles, from trending hits to all-time classics.
-          </p>
-          <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-            <input
-              type="search"
-              placeholder="Search anime..."
-              value={search}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              className="w-full bg-card border border-border rounded-xl pl-10 pr-10 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/60"
-            />
-            {search && (
-              <button
-                onClick={() => { setSearch(""); setDebouncedSearch(""); }}
-                className="absolute right-3 top-1/2 -translate-y-1/2"
-              >
-                <X className="w-3.5 h-3.5 text-muted-foreground" />
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-5">
-        {/* Category tabs + genre toggle */}
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <div className="flex items-center gap-0.5 bg-muted/50 p-1 rounded-lg overflow-x-auto">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => {
-                  setCategory(cat.id);
-                  setDebouncedSearch("");
-                  setSearch("");
-                }}
-                className={`px-3 py-1.5 rounded text-xs sm:text-sm font-medium transition-all whitespace-nowrap ${
-                  category === cat.id
-                    ? "bg-card text-foreground shadow-sm border border-border"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
+    <div className="min-h-screen bg-background pt-24 pb-20 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto">
+        <h1 className="text-3xl font-bold">Browse Anime</h1>
+        <p className="text-sm text-muted-foreground mt-2">
+          Find anime series and anime movies. Filters are saved in the URL so
+          you can share this view.
+        </p>
+        <label className="block text-sm mt-5 max-w-md">
+          Search anime
+          <input
+            type="search"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Search titles…"
+            className="block mt-1 w-full rounded-lg bg-muted border border-border p-3"
+          />
+        </label>
+        <div className="flex flex-wrap gap-2 mt-4">
           <button
-            onClick={() => setGenreOpen(!genreOpen)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium transition-all ${
-              selectedGenre || genreOpen
-                ? "border-accent text-accent bg-accent/10"
-                : "border-border text-muted-foreground hover:text-foreground"
-            }`}
+            aria-pressed={!effective.format && !effective.status}
+            onClick={() => update({ status: "", format: "" })}
+            className="border border-border rounded-lg px-3 py-2 text-sm"
           >
-            <Filter className="w-3.5 h-3.5" />
-            {selectedGenre ?? "Genre"}
-            {selectedGenre && (
-              <X
-                className="w-3 h-3"
-                onClick={(e) => { e.stopPropagation(); setSelectedGenre(null); }}
-              />
-            )}
+            All anime
+          </button>
+          <button
+            aria-pressed={effective.status === "RELEASING"}
+            onClick={() => update({ status: "RELEASING" })}
+            className="border border-border rounded-lg px-3 py-2 text-sm"
+          >
+            Airing now
+          </button>
+          <button
+            aria-pressed={effective.format === "MOVIE"}
+            onClick={() => update({ format: "MOVIE" })}
+            className="border border-border rounded-lg px-3 py-2 text-sm"
+          >
+            Anime Movies
+          </button>
+          <button
+            aria-pressed={effective.status === "NOT_YET_RELEASED"}
+            onClick={() => update({ status: "NOT_YET_RELEASED" })}
+            className="border border-border rounded-lg px-3 py-2 text-sm"
+          >
+            Coming soon
           </button>
         </div>
-
-        {/* Genre pills */}
-        {genreOpen && (
-          <div className="flex flex-wrap gap-1.5 mb-4 p-3 bg-card border border-border rounded-xl">
-            {GENRES.map((g) => (
-              <button
-                key={g}
-                onClick={() => { setSelectedGenre(selectedGenre === g ? null : g); setGenreOpen(false); }}
-                className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
-                  selectedGenre === g
-                    ? "bg-accent text-accent-foreground"
-                    : "bg-muted text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {g}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Count line */}
-        <div className="flex items-center justify-between mb-4">
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            {isLoading
-              ? "Loading…"
-              : debouncedSearch
-              ? `Results for "${debouncedSearch}"`
-              : selectedGenre
-              ? `${selectedGenre} anime`
-              : CATEGORIES.find((c) => c.id === category)?.label}
-            {!isLoading && ` - ${items.length} titles`}
-          </p>
-        </div>
-
-        {/* Grid */}
+        <BrowseFilters filters={effective} update={update} />
         {isLoading ? (
-          <div className="flex items-center justify-center h-64">
-            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+          <div
+            role="status"
+            className="py-20 flex justify-center gap-2 text-muted-foreground"
+          >
+            <Loader2 className="w-5 h-5 animate-spin" />
+            Loading titles…
+          </div>
+        ) : isError ? (
+          <div role="alert" className="py-12 text-muted-foreground">
+            Could not load anime.{" "}
+            <button
+              onClick={() => void refetch()}
+              className="text-accent underline"
+            >
+              Try again
+            </button>
           </div>
         ) : !items.length ? (
-          <div className="flex flex-col items-center justify-center h-48 gap-3">
-            <Tv className="w-10 h-10 text-muted-foreground/30" />
-            <p className="text-muted-foreground text-sm">No anime found. Try a different filter.</p>
-          </div>
+          <p className="py-12 text-muted-foreground">
+            No anime match these filters. Try clearing a filter.
+          </p>
         ) : (
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
-            {items.map((item) => (
-              <AnimeCard key={item.id} item={item} />
-            ))}
-          </div>
+          <>
+            <p role="status" className="text-xs text-muted-foreground mb-4">
+              {items.length} titles shown
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+              {items.map((item) => (
+                <article
+                  key={item.id}
+                  className="rounded-xl border border-border bg-card overflow-hidden"
+                >
+                  <Link href={`/wiki/${item.id}`} className="block group">
+                    <div className="aspect-[2/3] bg-muted overflow-hidden">
+                      {item.cover && (
+                        <img
+                          src={item.cover}
+                          alt={item.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                      )}
+                    </div>
+                    <h2 className="text-sm font-semibold px-3 mt-3 line-clamp-2">
+                      {item.title}
+                    </h2>
+                  </Link>
+                  <div className="p-3 space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      {item.year || "Year TBA"} · {item.format}
+                      {item.score ? (
+                        <span className="inline-flex ml-2 items-center gap-1">
+                          <Star className="w-3 h-3" />
+                          {(item.score / 10).toFixed(1)}
+                        </span>
+                      ) : (
+                        ""
+                      )}
+                    </p>
+                    <AvailabilityBadge state={animeReleaseState(item)} />
+                    <Link
+                      href={
+                        canPlayAnime(item)
+                          ? `/watch/${item.id}`
+                          : `/wiki/${item.id}`
+                      }
+                      className="block text-center text-xs text-accent underline py-1"
+                    >
+                      {canPlayAnime(item)
+                        ? "Watch / Check stream"
+                        : "View details"}
+                    </Link>
+                    <SaveTitleButton
+                      item={{
+                        id: item.id,
+                        kind: "anime",
+                        title: item.title,
+                        cover: item.cover,
+                      }}
+                    />
+                  </div>
+                </article>
+              ))}
+            </div>
+          </>
         )}
       </div>
     </div>

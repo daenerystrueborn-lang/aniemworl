@@ -213,13 +213,16 @@ export async function searchAnime(opts: {
   type?: MediaType;
   perPage?: number;
   genre?: string | null;
+  year?: number | null;
+  status?: string | null;
+  format?: string | null;
 } = {}): Promise<{ data: AnimeMedia[] }> {
   const search = (opts.q || "").trim();
   const type = opts.type === "MANGA" ? "MANGA" : "ANIME";
   const perPage = Math.min(opts.perPage || 20, 50);
   const genre = opts.genre || null;
 
-  if (!search && !genre) return { data: [] };
+  if (!search && !genre && !opts.year && !opts.status && !opts.format) return { data: [] };
 
   const varDefs = ["$type: MediaType", "$perPage: Int"];
   const filters = ["type: $type", `sort: ${search ? "SEARCH_MATCH" : "POPULARITY_DESC"}`, "isAdult: false"];
@@ -230,6 +233,14 @@ export async function searchAnime(opts: {
     variables.search = search;
   }
   addCategoryFilter(genre, varDefs, filters, variables);
+  if (opts.year) {
+    varDefs.push("$fromDate: FuzzyDateInt", "$toDate: FuzzyDateInt");
+    filters.push("startDate_greater: $fromDate", "startDate_lesser: $toDate");
+    variables.fromDate = opts.year * 10000 - 1;
+    variables.toDate = (opts.year + 1) * 10000;
+  }
+  if (opts.status) { varDefs.push("$status: MediaStatus"); filters.push("status: $status"); variables.status = opts.status; }
+  if (opts.format) { varDefs.push("$format: MediaFormat"); filters.push("format: $format"); variables.format = opts.format; }
 
   const query = `
     query (${varDefs.join(", ")}) {
@@ -243,6 +254,16 @@ export async function searchAnime(opts: {
 
   const json = await anilistQuery(query, variables);
   return { data: (json.data?.Page?.media ?? []).map(mapMedia) };
+}
+
+// Lightweight refresh for saved titles; avoid fetching cast/relations per card.
+export async function fetchAnimeRelease(id: number) {
+  const json = await anilistQuery(`query ($id: Int) {
+    Media(id: $id) { status startDate { year month day } seasonYear }
+  }`, { id });
+  const media = json.data?.Media;
+  if (!media) throw new Error("Release information unavailable");
+  return { status: media.status || "", startDate: (media.startDate ?? null) as PartialReleaseDate | null, year: media.startDate?.year ?? media.seasonYear ?? null };
 }
 
 // ── /anime/details/:id ───────────────────────────────────────────

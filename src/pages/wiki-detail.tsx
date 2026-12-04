@@ -1,5 +1,8 @@
-import { canPlayAnime, formatReleaseDate, type PartialReleaseDate } from "@/lib/release";
-import { useState, useEffect } from "react";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import SaveTitleButton from "@/components/SaveTitleButton";
+import AvailabilityBadge from "@/components/AvailabilityBadge";
+import { canPlayAnime, animeReleaseState, formatReleaseDate, type PartialReleaseDate } from "@/lib/release";
+import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "wouter";
 import {
@@ -110,24 +113,18 @@ function formatRelationType(r: string) {
 }
 
 function CharacterModal({ charId, onClose }: { charId: number; onClose: () => void }) {
+  const trigger = useRef<HTMLElement | null>(typeof document !== "undefined" ? document.activeElement as HTMLElement : null);
   const { data, isLoading } = useQuery<CharacterDetail>({
     queryKey: ["character", charId],
     queryFn: () => fetchCharacter(charId),
     staleTime: 10 * 60 * 1000,
   });
 
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
-
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div className="bg-card border border-border rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl">
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }} className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 block" aria-describedby="character-description">
+        <DialogTitle className="sr-only">{data?.name.full || "Character details"}</DialogTitle>
+        <DialogDescription id="character-description" className="sr-only">Character biography and appearances from AniList.</DialogDescription>
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
             <Loader2 className="w-7 h-7 animate-spin text-muted-foreground" />
@@ -174,6 +171,7 @@ function CharacterModal({ charId, onClose }: { charId: number; onClose: () => vo
                 </div>
               </div>
               <button
+                aria-label="Close character details"
                 onClick={onClose}
                 className="shrink-0 p-1.5 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
               >
@@ -231,8 +229,8 @@ function CharacterModal({ charId, onClose }: { charId: number; onClose: () => vo
             </div>
           </>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -372,6 +370,7 @@ export default function WikiDetailPage() {
                   <Play className="w-3.5 h-3.5 fill-accent-foreground" /> Watch Now
                 </Link>
               ))}
+              {!isRead && <SaveTitleButton item={{ id: data.id, kind: "anime", title: data.title.display, cover: data.cover }} />}
               <LibraryButton mediaId={String(data.id)} animeTitle={data.title.display} animeCover={data.cover} isRead={isRead} />
             </div>
           </div>
@@ -386,6 +385,7 @@ export default function WikiDetailPage() {
               <p className="text-sm text-muted-foreground mb-3">{data.title.romaji}</p>
             )}
 
+            {!isRead && <div className="mb-3"><AvailabilityBadge state={animeReleaseState(data)} /><p className="text-xs text-muted-foreground mt-1">Official release does not guarantee a stream is available.</p></div>}
             <div className="flex flex-wrap items-center gap-3 mb-4">
               {data.score && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/15 border border-accent/30 text-accent text-sm font-bold">

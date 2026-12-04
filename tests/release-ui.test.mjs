@@ -142,9 +142,9 @@ test('released anime detail keeps its watch action', () => {
   assert.match(html, /https:\/\/anilist\.co\/anime\/1/);
 });
 
-test('home category tabs only offer Anime and Movies', () => {
+test('home category tabs clearly distinguish Anime and Anime Movies', () => {
   const { html } = render('home', [], '/home');
   assert.match(html, /<button\b[^>]*>Anime<\/button>/);
-  assert.match(html, /<button\b[^>]*>Movies<\/button>/);
+  assert.match(html, /<button\b[^>]*>Anime Movies<\/button>/);
   assert.doesNotMatch(html, /<button\b[^>]*>(?:Manhwa|Novels)<\/button>/);
 });

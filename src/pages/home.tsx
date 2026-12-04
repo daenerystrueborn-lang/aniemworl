@@ -11,17 +11,17 @@ import { canPlayAnime, formatReleaseDate, type PartialReleaseDate } from "@/lib/
 import AiringSchedule from "@/components/AiringSchedule";
 import ContinueWatching from "@/components/ContinueWatching";
 
-const CATEGORIES = ["Anime", "Movies"] as const;
+const CATEGORIES = ["Anime", "Anime Movies"] as const;
 type Category = typeof CATEGORIES[number];
 
 const TYPE_MAP: Record<Category, string> = {
-  Anime: "ANIME", Movies: "ANIME",
+  Anime: "ANIME", "Anime Movies": "ANIME",
 };
 const FORMAT_MAP: Record<Category, string | null> = {
-  Anime: null, Movies: "MOVIE",
+  Anime: null, "Anime Movies": "MOVIE",
 };
 const IS_READ: Record<Category, boolean> = {
-  Anime: false, Movies: false,
+  Anime: false, "Anime Movies": false,
 };
 
 interface AnimeItem {
@@ -322,6 +322,7 @@ export default function HomePage() {
   const [activeCategory, setActiveCategory] = useState<Category>("Anime");
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroVisible, setHeroVisible] = useState(false);
+  const [heroPaused, setHeroPaused] = useState(false);
 
   const apiType = TYPE_MAP[activeCategory];
   const apiFormat = FORMAT_MAP[activeCategory];
@@ -361,10 +362,10 @@ export default function HomePage() {
   useEffect(() => { setHeroIndex(0); }, [activeCategory]);
 
   useEffect(() => {
-    if (!hero || heroItems.length <= 1) return;
+    if (!hero || heroItems.length <= 1 || heroPaused || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setInterval(nextHero, 7000);
     return () => clearInterval(timer);
-  }, [hero, heroItems.length, nextHero]);
+  }, [hero, heroItems.length, nextHero, heroPaused]);
 
   useEffect(() => {
     const t = setTimeout(() => setHeroVisible(true), 150);
@@ -385,16 +386,17 @@ export default function HomePage() {
 
           {heroItems.length > 1 && (
             <div className="absolute bottom-4 sm:bottom-6 right-4 sm:right-6 flex items-center gap-2 sm:gap-3 z-20">
-              <button onClick={prevHero} className="p-2 rounded-full bg-black/40 hover:bg-black/70 text-white transition-all hover:scale-110 active:scale-95 backdrop-blur-sm border border-white/10">
+              <button aria-label={heroPaused ? "Resume featured rotation" : "Pause featured rotation"} aria-pressed={heroPaused} onClick={() => setHeroPaused(value => !value)} className="px-2 py-1 rounded-full bg-black/60 text-xs text-white border border-white/10">{heroPaused ? "Resume" : "Pause"}</button>
+              <button aria-label="Previous featured title" onClick={prevHero} className="p-2 rounded-full bg-black/40 hover:bg-black/70 text-white transition-all hover:scale-110 active:scale-95 backdrop-blur-sm border border-white/10">
                 <ChevronLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               </button>
               <div className="flex gap-1">
                 {heroItems.map((_, i) => (
-                  <button key={i} onClick={() => setHeroIndex(i)}
+                  <button key={i} aria-label={`Show featured title ${i + 1}`} aria-pressed={i === heroIndex} onClick={() => setHeroIndex(i)}
                     className={`h-1.5 rounded-full transition-all ${i === heroIndex ? "bg-accent w-5" : "bg-white/40 w-2"}`} />
                 ))}
               </div>
-              <button onClick={nextHero} className="p-2 rounded-full bg-black/40 hover:bg-black/70 text-white transition-all hover:scale-110 active:scale-95 backdrop-blur-sm border border-white/10">
+              <button aria-label="Next featured title" onClick={nextHero} className="p-2 rounded-full bg-black/40 hover:bg-black/70 text-white transition-all hover:scale-110 active:scale-95 backdrop-blur-sm border border-white/10">
                 <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               </button>
             </div>
@@ -462,7 +464,7 @@ export default function HomePage() {
         <FadeIn delay={80}>
           <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-xl w-fit border border-border shadow-sm">
             {CATEGORIES.map((cat) => (
-              <button key={cat} onClick={() => setActiveCategory(cat)}
+              <button key={cat} aria-pressed={activeCategory === cat} onClick={() => setActiveCategory(cat)}
                 className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
                   activeCategory === cat ? "bg-card text-foreground shadow-md border border-border scale-100" : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                 }`}>
@@ -477,7 +479,7 @@ export default function HomePage() {
           <section>
             <div className="flex items-center justify-between mb-3 sm:mb-4">
               <h2 className="text-base sm:text-lg font-bold text-foreground">Top 10 {activeCategory}</h2>
-              <Link href="/rankings" className="text-xs text-muted-foreground hover:text-accent flex items-center gap-0.5 transition-colors group">
+              <Link href={activeCategory === "Anime Movies" ? "/rankings?category=movies" : "/rankings"} className="text-xs text-muted-foreground hover:text-accent flex items-center gap-0.5 transition-colors group">
                 See all <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
               </Link>
             </div>
@@ -494,8 +496,8 @@ export default function HomePage() {
         {/* ── Popular Movies Row ── */}
         <FadeIn delay={80}>
           <MediaRow
-            title="Popular Movies"
-            href="/movies"
+            title="Popular Anime Movies"
+            href="/anime?format=MOVIE"
             items={moviesData ?? []}
             loading={moviesLoading}
             isRead={false}

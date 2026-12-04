@@ -132,3 +132,30 @@ export async function fetchMovieByImdb(imdbId: string): Promise<MovieDetails> {
   if (movie.imdbId !== imdbId) throw new Error("Could not verify the movie identity");
   return movie;
 }
+
+export const MOVIE_GENRES = Object.entries(GENRE_NAMES).map(([id, name]) => ({ id, name }));
+export interface MovieCatalogFilters { q?: string; year?: string; genre?: string; status?: string; page?: number }
+export async function fetchMovieCatalog(filters: MovieCatalogFilters = {}, now = new Date()) {
+  const params: Record<string, string> = { include_adult: "false", page: String(filters.page || 1) };
+  const search = filters.q?.trim();
+  if (search) {
+    params.query = search;
+    if (filters.year) params.primary_release_year = filters.year;
+  } else {
+    params.sort_by = "popularity.desc";
+    params.include_video = "false";
+    if (filters.year) params.primary_release_year = filters.year;
+    if (filters.genre) params.with_genres = filters.genre;
+    if (filters.status === "upcoming") { const tomorrow = new Date(now); tomorrow.setUTCDate(tomorrow.getUTCDate() + 1); params["primary_release_date.gte"] = todayUtc(tomorrow); }
+    if (filters.status === "past") params["primary_release_date.lte"] = todayUtc(now);
+  }
+  const data = await tmdbQuery(search ? "/search/movie" : "/discover/movie", params);
+  const results = (data.results ?? []).filter((movie: TmdbMovie) => {
+    if (filters.genre && !movie.genre_ids?.includes(Number(filters.genre))) return false;
+    if (filters.status && !isValidReleaseDate(movie.release_date)) return false;
+    if (filters.status === "upcoming" && movie.release_date! <= todayUtc(now)) return false;
+    if (filters.status === "past" && movie.release_date! > todayUtc(now)) return false;
+    return true;
+  }).map(mapMovie);
+  return { results: results as MovieDetails[], pages: Math.min(data.total_pages || 1, 500) };
+}
