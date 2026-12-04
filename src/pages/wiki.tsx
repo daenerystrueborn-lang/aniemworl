@@ -19,20 +19,16 @@ interface AnimeItem {
 
 async function fetchMedia(q: string, type: string, genre: string): Promise<AnimeItem[]> {
   const mediaType = type === "MANGA" ? "MANGA" : "ANIME";
-  try {
-    if (q.trim()) {
-      const { data } = await searchAnime({ q, type: mediaType, perPage: 24, genre: genre || null });
-      return data;
-    }
-    if (genre) {
-      const { data } = await searchAnime({ type: mediaType, perPage: 24, genre });
-      return data;
-    }
-    const { data } = await fetchTrendingAniList({ type: mediaType, perPage: 24 });
+  if (q.trim()) {
+    const { data } = await searchAnime({ q, type: mediaType, perPage: 24, genre: genre || null });
     return data;
-  } catch {
-    return [];
   }
+  if (genre) {
+    const { data } = await searchAnime({ type: mediaType, perPage: 24, genre });
+    return data;
+  }
+  const { data } = await fetchTrendingAniList({ type: mediaType, perPage: 24 });
+  return data;
 }
 
 const TYPES = ["Anime", "Manga"] as const;
@@ -56,7 +52,7 @@ export default function WikiPage() {
     if (genreParam) setGenre(genreParam);
   }, [qParam, genreParam]);
 
-  const { data, isLoading } = useQuery<AnimeItem[]>({
+  const { data, isLoading, isError, refetch } = useQuery<AnimeItem[]>({
     queryKey: ["wiki-search", debouncedSearch, mediaType, genre],
     queryFn: () => fetchMedia(debouncedSearch, TYPE_MAP[mediaType], genre),
     staleTime: 2 * 60 * 1000,
@@ -131,6 +127,11 @@ export default function WikiPage() {
         {isLoading ? (
           <div className="flex items-center justify-center h-48">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : isError ? (
+          <div role="alert" className="text-center text-muted-foreground py-16 text-sm">
+            <p>Could not load titles. Please try again.</p>
+            <button onClick={() => void refetch()} className="mt-3 text-accent hover:underline">Try again</button>
           </div>
         ) : !data?.length ? (
           <div className="text-center text-muted-foreground py-16 text-sm">No results found.</div>

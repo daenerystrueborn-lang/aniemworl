@@ -1,3 +1,5 @@
+import { collectSeasonChain, labelSeasons, type SeasonMedia } from "./anime-seasons.ts";
+
 // Direct-to-AniList client. Runs entirely in the browser — no backend needed.
 // AniList's GraphQL API (https://graphql.anilist.co) sends CORS headers that
 // allow browser fetches, so trending/rankings/search/details/characters can
@@ -89,6 +91,22 @@ function mapMedia(m: Record<string, any>): AnimeMedia {
 
 export type MediaType = "ANIME" | "MANGA";
 
+// Some browse categories are AniList tags, not top-level genres.
+const TAG_CATEGORIES = new Set(["Isekai", "Historical", "Military", "School"]);
+
+function addCategoryFilter(
+  category: string | null,
+  varDefs: string[],
+  filters: string[],
+  variables: Record<string, unknown>,
+) {
+  if (!category) return;
+  const field = TAG_CATEGORIES.has(category) ? "tag" : "genre";
+  varDefs.push(`$${field}: String`);
+  filters.push(`${field}: $${field}`);
+  variables[field] = category;
+}
+
 // ── /anime/trending ─────────────────────────────────────────────
 export async function fetchTrending(opts: {
   type?: MediaType;
@@ -107,7 +125,7 @@ export async function fetchTrending(opts: {
 
   if (format) { varDefs.push("$format: MediaFormat"); filters.push("format: $format"); variables.format = format; }
   if (status) { varDefs.push("$status: MediaStatus"); filters.push("status: $status"); variables.status = status; }
-  if (genre) { varDefs.push("$genre: String"); filters.push("genre: $genre"); variables.genre = genre; }
+  addCategoryFilter(genre, varDefs, filters, variables);
 
   const query = `
     query (${varDefs.join(", ")}) {
@@ -182,29 +200,25 @@ export async function searchAnime(opts: {
 
   if (!search && !genre) return { data: [] };
 
-  const query = search
-    ? `
-      query ($search: String, $type: MediaType, $perPage: Int, $genre: String) {
-        Page(perPage: $perPage) {
-          media(search: $search, type: $type, sort: SEARCH_MATCH, isAdult: false, genre: $genre) {
-            ${MEDIA_FIELDS}
-          }
-        }
-      }
-    `
-    : `
-      query ($type: MediaType, $perPage: Int, $genre: String) {
-        Page(perPage: $perPage) {
-          media(type: $type, sort: POPULARITY_DESC, isAdult: false, genre: $genre) {
-            ${MEDIA_FIELDS}
-          }
-        }
-      }
-    `;
-
+  const varDefs = ["$type: MediaType", "$perPage: Int"];
+  const filters = ["type: $type", `sort: ${search ? "SEARCH_MATCH" : "POPULARITY_DESC"}`, "isAdult: false"];
   const variables: Record<string, unknown> = { type, perPage };
-  if (search) variables.search = search;
-  if (genre) variables.genre = genre;
+  if (search) {
+    varDefs.push("$search: String");
+    filters.push("search: $search");
+    variables.search = search;
+  }
+  addCategoryFilter(genre, varDefs, filters, variables);
+
+  const query = `
+    query (${varDefs.join(", ")}) {
+      Page(perPage: $perPage) {
+        media(${filters.join(", ")}) {
+          ${MEDIA_FIELDS}
+        }
+      }
+    }
+  `;
 
   const json = await anilistQuery(query, variables);
   return { data: (json.data?.Page?.media ?? []).map(mapMedia) };
@@ -311,6 +325,39 @@ export async function fetchAnimeDetails(id: number) {
     trailer: m.trailer?.id ? { id: m.trailer.id, site: m.trailer.site } : null,
     nextAiring: m.nextAiringEpisode ?? null,
   };
+}
+
+// Fetch lightweight relations across the entire continuity, not just one hop.
+export async function fetchAnimeSeasons(id: number) {
+  const chain = await collectSeasonChain(id, async (ids) => {
+    const results: SeasonMedia[] = [];
+    for (let offset = 0; offset < ids.length; offset += 50) {
+      const json = await anilistQuery(`
+        query ($ids: [Int]) {
+          Page(perPage: 50) {
+            media(id_in: $ids, type: ANIME) {
+              id title { english romaji } format seasonYear
+              startDate { year month day }
+              relations { edges { relationType node { id type } } }
+            }
+          }
+        }
+      `, { ids: ids.slice(offset, offset + 50) });
+      results.push(...(json.data?.Page?.media ?? []).map((m: any): SeasonMedia => ({
+        id: m.id,
+        title: m.title?.english || m.title?.romaji || "Unknown",
+        format: m.format || "",
+        year: m.startDate?.year ?? m.seasonYear ?? null,
+        startDate: [m.startDate?.year ?? m.seasonYear ?? 9999, m.startDate?.month ?? 1, m.startDate?.day ?? 1]
+          .map((value, index) => String(value).padStart(index === 0 ? 4 : 2, "0")).join("-"),
+        relations: (m.relations?.edges ?? []).map((edge: any) => ({
+          id: edge.node.id, type: edge.node.type, relationType: edge.relationType,
+        })),
+      })));
+    }
+    return results;
+  });
+  return labelSeasons(chain);
 }
 
 // ── /character/trending ──────────────────────────────────────────
