@@ -6,7 +6,7 @@ import {
   Search, List, Grid3X3, Image as ImageIcon, Play, Download,
 } from "lucide-react";
 import { apiUrl } from "@/lib/api";
-import { fetchAnimeDetails, searchAnimeTitles, type TitleCandidate } from "@/lib/anilist";
+import { fetchAnimeDetails, fetchAnimeSeasons, searchAnimeTitles, type TitleCandidate } from "@/lib/anilist";
 import { fetchJikanEpisodes } from "@/lib/jikan";
 import EpisodeDownload from "@/components/EpisodeDownload";
 import MiruPlayer from "@/components/MiruPlayer";
@@ -282,12 +282,12 @@ export default function WatchPage() {
     enabled: !!id,
   });
 
-  const seasons = useMemo(() => {
-    if (!anime?.relations) return [];
-    return anime.relations
-      .filter((r) => (r.relationType === "SEQUEL" || r.relationType === "PREQUEL") && r.format === "TV")
-      .sort((a, b) => (a.year ?? 0) - (b.year ?? 0));
-  }, [anime?.relations]);
+  const { data: seasons = [], isLoading: seasonsLoading, isError: seasonsError, refetch: refetchSeasons } = useQuery({
+    queryKey: ["anime-seasons", id],
+    queryFn: () => fetchAnimeSeasons(Number(id)),
+    staleTime: 30 * 60 * 1000,
+    enabled: !!anime?.id,
+  });
 
   const { data: fetchedEpisodes = [], isLoading: episodesLoading } = useQuery<Episode[]>({
     queryKey: ["episodes", anime?.id],
@@ -555,21 +555,28 @@ export default function WatchPage() {
                     <span className="text-xs text-muted-foreground">{anime.studios[0]}</span>
                   )}
                 </div>
-                {seasons.length > 0 && (
-                  <select
-                    value={id}
-                    onChange={(e) => setLocation(`/watch/${e.target.value}`)}
-                    className="mt-2 text-xs bg-muted border border-border rounded px-2 py-1 text-foreground"
-                  >
-                    <option value={id}>
-                      {anime.format}{anime.year ? ` (${anime.year})` : ""} - current
-                    </option>
-                    {seasons.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.title}{s.year ? ` (${s.year})` : ""}
-                      </option>
-                    ))}
-                  </select>
+                {seasonsLoading ? (
+                  <p role="status" className="mt-2 text-xs text-muted-foreground">Loading seasons…</p>
+                ) : seasonsError ? (
+                  <p role="alert" className="mt-2 text-xs text-muted-foreground">
+                    Could not load seasons. <button onClick={() => void refetchSeasons()} className="text-accent hover:underline">Try again</button>
+                  </p>
+                ) : seasons.length > 0 && seasons.some(s => s.id === anime.id) && (
+                  <div className="mt-2">
+                    <label htmlFor="watch-season" className="block text-xs font-medium text-muted-foreground mb-1">Season</label>
+                    <select
+                      id="watch-season"
+                      value={id}
+                      onChange={(e) => setLocation(`/watch/${e.target.value}?ep=1`)}
+                      className="w-full max-w-full text-xs bg-muted border border-border rounded px-2 py-1 text-foreground"
+                    >
+                      {seasons.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.label}{s.id === anime.id ? " — Current" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 )}
               </div>
               <div className="flex flex-col items-end gap-2 shrink-0">

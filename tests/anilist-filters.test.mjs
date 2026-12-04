@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { searchAnime, fetchTrending } from '../src/lib/anilist.ts';
+
+function mockAniList(t, inspect) {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'https://graphql.anilist.co');
+    inspect(JSON.parse(options.body));
+    return Response.json({ data: { Page: { media: [{
+      id: 21355, title: { english: 'Re:ZERO' }, genres: ['Fantasy'],
+    }] } } });
+  };
+}
+
+for (const category of ['Isekai', 'Historical', 'Military', 'School', 'Action', 'Sci-Fi', 'Psychological']) {
+  for (const type of ['ANIME', 'MANGA']) {
+    for (const q of ['', 'Re:ZERO']) {
+      test(`search ${type} ${category} ${q || '(browse)'}`, async t => {
+        const field = ['Isekai', 'Historical', 'Military', 'School'].includes(category) ? 'tag' : 'genre';
+        mockAniList(t, ({ query, variables }) => {
+          assert.match(query, new RegExp(`\\$${field}: String`));
+          assert.match(query, new RegExp(`${field}: \\$${field}`));
+          assert.equal(variables[field], category);
+          assert.equal(variables[field === 'tag' ? 'genre' : 'tag'], undefined);
+          assert.equal(variables.type, type);
+          assert.equal(variables.search, q || undefined);
+          assert.match(query, q ? /sort: SEARCH_MATCH/ : /sort: POPULARITY_DESC/);
+        });
+        const result = await searchAnime({ genre: category, type, q });
+        assert.equal(result.data[0].title, 'Re:ZERO');
+      });
+    }
+  }
+}
+
+test('trending tag filters combine with airing and format filters', async t => {
+  mockAniList(t, ({ query, variables }) => {
+    assert.match(query, /tag: \$tag/);
+    assert.match(query, /status: \$status/);
+    assert.match(query, /format: \$format/);
+    assert.deepEqual(variables, { type: 'ANIME', perPage: 24, tag: 'Isekai', status: 'RELEASING', format: 'TV' });
+  });
+  await fetchTrending({ genre: 'Isekai', status: 'RELEASING', format: 'TV', perPage: 24 });
+});
+
+test('unfiltered trending does not add a category constraint', async t => {
+  mockAniList(t, ({ query, variables }) => {
+    assert.doesNotMatch(query, /(?:tag|genre): \$/);
+    assert.deepEqual(variables, { type: 'ANIME', perPage: 10 });
+  });
+  await fetchTrending();
+});
+
+test('API failures reject instead of returning an empty search result', async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async () => Response.json({ errors: [{ message: 'Rate limited' }] });
+  await assert.rejects(searchAnime({ genre: 'Isekai' }), /Rate limited/);
+});

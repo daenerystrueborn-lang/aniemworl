@@ -38,7 +38,7 @@ async function fetchAnime(
 ): Promise<AnimeItem[]> {
   try {
     if (search?.trim()) {
-      const { data } = await searchAnime({ q: search.trim(), type: "ANIME", perPage: 24 });
+      const { data } = await searchAnime({ q: search.trim(), type: "ANIME", perPage: 24, genre });
       return data;
     }
     const { data } = await fetchTrendingAniList({
