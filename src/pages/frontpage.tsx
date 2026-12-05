@@ -274,6 +274,11 @@ export default function FrontPage() {
             © {new Date().getFullYear()} Animeastral
           </p>
         </div>
+        <div className="border-t border-border/50">
+          <p className="max-w-7xl mx-auto px-4 sm:px-6 py-4 text-center text-xs text-muted-foreground">
+            This site is owned by Akaza and Luffy
+          </p>
+        </div>
       </footer>
     </div>
   );
