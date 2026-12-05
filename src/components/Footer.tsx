@@ -35,6 +35,9 @@ export default function Footer() {
           <p className="text-[10px] text-muted-foreground/40">
             © {new Date().getFullYear()} Animeastral · All content rights belong to respective owners · Third-party streams only
           </p>
+          <p className="text-xs text-muted-foreground text-center pt-2">
+            This site is owned by Akaza and Luffy
+          </p>
         </div>
       </div>
     </footer>
