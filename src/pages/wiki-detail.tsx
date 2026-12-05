@@ -370,67 +370,64 @@ export default function WikiDetailPage() {
       </div>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pb-20 -mt-20 relative z-10">
-        <div className="flex flex-col sm:flex-row gap-4 sm:gap-8">
-          {/* Cover + info (dissolves into a row on sm+) */}
-          <div className="flex gap-4 sm:gap-8 sm:contents">
-            {/* Cover */}
-            <div className="w-28 sm:w-40 shrink-0">
-              <div className="w-full aspect-[2/3] rounded-xl overflow-hidden border-2 border-border shadow-xl bg-muted">
-                {data.cover && <img src={data.cover} alt={data.title.display} className="w-full h-full object-cover" />}
-              </div>
-              {/* Action buttons — under the cover from sm up */}
-              <div className="hidden sm:flex flex-col gap-2 mt-3">
-                {actions}
-              </div>
+        <div className="flex flex-col sm:flex-row gap-5 sm:gap-8">
+          {/* Cover — centered on mobile, side column on sm+ */}
+          <div className="sm:w-40 shrink-0 flex flex-col items-center sm:items-start">
+            <div className="w-36 sm:w-full aspect-[2/3] rounded-xl overflow-hidden border-2 border-border shadow-xl bg-muted">
+              {data.cover && <img src={data.cover} alt={data.title.display} className="w-full h-full object-cover" />}
             </div>
-
-            {/* Info */}
-            <div className="flex-1 min-w-0 pt-1 sm:pt-24">
-              {data.title.native && <p className="text-xs text-muted-foreground mb-1 break-words">{data.title.native}</p>}
-              <h1 className="text-xl sm:text-3xl font-bold text-foreground leading-tight mb-1 break-words">
-                {data.title.display}
-              </h1>
-              {data.title.romaji && data.title.romaji !== data.title.display && (
-                <p className="text-sm text-muted-foreground mb-3 break-words">{data.title.romaji}</p>
-              )}
-
-              {!isRead && <div className="mb-3"><AvailabilityBadge state={animeReleaseState(data)} /><p className="text-xs text-muted-foreground mt-1">Official release does not guarantee a stream is available.</p></div>}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-4">
-                {data.score && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/15 border border-accent/30 text-accent text-sm font-bold">
-                    <Star className="w-3.5 h-3.5 fill-accent" />
-                    {(data.score / 10).toFixed(1)}
-                  </span>
-                )}
-                {data.popularity > 0 && (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Users className="w-3.5 h-3.5" /> {data.popularity.toLocaleString()} members
-                  </span>
-                )}
-                {data.favourites > 0 && (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Heart className="w-3.5 h-3.5" /> {data.favourites.toLocaleString()} favourites
-                  </span>
-                )}
-                <span className={`text-xs px-2 py-0.5 rounded font-medium ${
-                  data.status === "RELEASING" ? "bg-green-500/15 text-green-400 border border-green-500/30" :
-                  data.status === "FINISHED" ? "bg-muted text-muted-foreground border border-border" :
-                  "bg-yellow-500/15 text-yellow-400 border border-yellow-500/30"
-                }`}>
-                  {isRead && data.status === "RELEASING" ? "Publishing" : formatStatus(data.status)}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {data.genres.map((g) => (
-                  <span key={g} className="text-xs px-2 py-0.5 rounded border border-border bg-muted text-muted-foreground">{g}</span>
-                ))}
-              </div>
+            {/* Action buttons — under the cover on sm+ */}
+            <div className="hidden sm:flex flex-col gap-2 mt-3 w-full">
+              {actions}
             </div>
           </div>
 
-          {/* Action buttons — full width below the header on mobile */}
-          <div className="sm:hidden flex flex-col gap-2">
+          {/* Info — centered on mobile, left-aligned column on sm+ */}
+          <div className="flex-1 min-w-0 flex flex-col items-center sm:items-start text-center sm:text-left sm:pt-24">
+            {data.title.native && <p className="text-xs text-muted-foreground mb-1 break-words">{data.title.native}</p>}
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground leading-tight mb-1 break-words">
+              {data.title.display}
+            </h1>
+            {data.title.romaji && data.title.romaji !== data.title.display && (
+              <p className="text-sm text-muted-foreground mb-3 break-words">{data.title.romaji}</p>
+            )}
+
+            {!isRead && <div className="mb-3"><AvailabilityBadge state={animeReleaseState(data)} /><p className="text-xs text-muted-foreground mt-1">Official release does not guarantee a stream is available.</p></div>}
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3 mb-4">
+              {data.score && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/15 border border-accent/30 text-accent text-sm font-bold">
+                  <Star className="w-3.5 h-3.5 fill-accent" />
+                  {(data.score / 10).toFixed(1)}
+                </span>
+              )}
+              {data.popularity > 0 && (
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Users className="w-3.5 h-3.5" /> {data.popularity.toLocaleString()} members
+                </span>
+              )}
+              {data.favourites > 0 && (
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Heart className="w-3.5 h-3.5" /> {data.favourites.toLocaleString()} favourites
+                </span>
+              )}
+              <span className={`text-xs px-2 py-0.5 rounded font-medium ${
+                data.status === "RELEASING" ? "bg-green-500/15 text-green-400 border border-green-500/30" :
+                data.status === "FINISHED" ? "bg-muted text-muted-foreground border border-border" :
+                "bg-yellow-500/15 text-yellow-400 border border-yellow-500/30"
+              }`}>
+                {isRead && data.status === "RELEASING" ? "Publishing" : formatStatus(data.status)}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap justify-center sm:justify-start gap-1.5">
+              {data.genres.map((g) => (
+                <span key={g} className="text-xs px-2 py-0.5 rounded border border-border bg-muted text-muted-foreground">{g}</span>
+              ))}
+            </div>
+          </div>
+
+          {/* Action buttons — full width below the info on mobile */}
+          <div className="sm:hidden w-full flex flex-col gap-2">
             {actions}
           </div>
         </div>
