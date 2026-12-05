@@ -52,7 +52,7 @@ function CharacterModal({ id, onClose }: { id: number; onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-      <DialogContent onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }} className="max-w-2xl max-h-[85vh] overflow-y-auto p-0 block" aria-describedby="strip-character-description">
+      <DialogContent onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }} className="max-w-2xl max-h-[85vh] overflow-y-auto p-0 block" aria-describedby="strip-character-description" hideClose>
         <DialogTitle className="sr-only">{c?.name.full || "Character details"}</DialogTitle>
         <DialogDescription id="strip-character-description" className="sr-only">Character biography and appearances.</DialogDescription>
         {isLoading ? (

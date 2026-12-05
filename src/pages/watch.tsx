@@ -509,7 +509,7 @@ export default function WatchPage() {
         <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
           <Link href="/" className="hover:text-foreground transition-colors">Home</Link>
           <ChevronRight className="w-3.5 h-3.5" />
-          <Link href={`/wiki/${id}`} className="hover:text-foreground transition-colors truncate max-w-xs">
+          <Link href={`/wiki/${id}`} className="hover:text-foreground transition-colors truncate max-w-xs min-w-0">
             {animeTitle}
           </Link>
           <ChevronRight className="w-3.5 h-3.5" />

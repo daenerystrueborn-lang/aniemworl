@@ -80,7 +80,7 @@ function HistoryCard({
       {/* Remove button */}
       <button
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove(id); }}
-        className="absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-black/60 text-white/80 hover:bg-black/90 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all"
+        className="absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-black/60 text-white/80 hover:bg-black/90 hover:text-white flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
         title="Remove"
       >
         <X className="w-2.5 h-2.5" />
