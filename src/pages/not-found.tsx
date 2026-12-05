@@ -48,7 +48,7 @@ export default function NotFound() {
 
       {/* Decorative glow */}
       <div
-        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[200px] pointer-events-none"
+        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-[600px] max-w-full h-[200px] pointer-events-none"
         style={{
           background: "radial-gradient(ellipse at 50% 100%, hsl(var(--accent) / 0.12), transparent 70%)",
         }}

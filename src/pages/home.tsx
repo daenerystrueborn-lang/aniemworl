@@ -402,7 +402,7 @@ export default function HomePage() {
             </div>
           )}
 
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pb-6 sm:pb-10 pt-20 sm:pt-28 w-full">
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pb-14 sm:pb-10 pt-20 sm:pt-28 w-full">
             <div className="max-w-sm sm:max-w-xl" style={{
               opacity: heroVisible ? 1 : 0,
               transform: heroVisible ? "translateX(0)" : "translateX(-28px)",
@@ -438,7 +438,7 @@ export default function HomePage() {
         </section>
       ) : null}
 
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-6 sm:pt-8 pb-20 space-y-8 sm:space-y-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-20 space-y-8 sm:space-y-12">
 
         {/* ── Continue Watching ── */}
         <FadeIn>
