@@ -1,6 +1,6 @@
 import { readPlayerPreferences, savePlayerPreferences, readPlaybackPosition, savePlaybackPosition, resumePosition } from "@/lib/player-preferences";
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Loader2, Play, RotateCcw, SkipForward } from "lucide-react";
+import { AlertCircle, Loader2, Play, RotateCcw, SkipForward, FastForward } from "lucide-react";
 import { getMiruSession, type MiruSession } from "@/lib/mirudl";
 import { subtitleTrackIndex, toWebVtt, manifestHasSubtitleTracks, type SubtitleFile } from "@/lib/subtitles";
 import { resolveRenderPlayback } from "@/lib/render-download";
@@ -249,20 +249,39 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
       </div>
       <div className="relative aspect-video rounded-xl overflow-hidden bg-black border border-border">
         <video aria-label={`Video player for ${title}, episode ${episodeNumber}`} ref={video} crossOrigin="anonymous" controls playsInline preload="auto" className="w-full h-full" onEnded={() => { if (video.current) savePlaybackPosition(animeId, episodeNumber, video.current.duration, video.current.duration); if (autoNext && hasNext) onNext(); else setEnded(true); }} />
-        {!ended && showSkipIntro && (
-          <button
-            type="button"
-            onClick={() => {
-              const el = video.current;
-              if (!el) return;
-              el.currentTime = (introRef.current?.end ?? DEFAULT_INTRO_END) + 0.2;
-              void el.play().catch(() => { /* user can press play manually */ });
-              setShowSkipIntro(false);
-            }}
-            className="absolute bottom-14 right-3 z-10 inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/75 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-black/90"
-          >
-            <SkipForward className="w-3.5 h-3.5" /> Skip Intro
-          </button>
+        {!ended && (showSkipIntro || (!!episodeId && !loading)) && (
+          <div className="absolute bottom-14 right-3 z-10 flex items-center gap-2">
+            {showSkipIntro && (
+              <button
+                type="button"
+                onClick={() => {
+                  const el = video.current;
+                  if (!el) return;
+                  el.currentTime = (introRef.current?.end ?? DEFAULT_INTRO_END) + 0.2;
+                  void el.play().catch(() => { /* user can press play manually */ });
+                  setShowSkipIntro(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/75 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-black/90"
+              >
+                <SkipForward className="w-3.5 h-3.5" /> Skip Intro
+              </button>
+            )}
+            {episodeId && !loading && (
+              <button
+                type="button"
+                aria-label="Skip forward ten seconds"
+                onClick={() => {
+                  const el = video.current;
+                  if (!el) return;
+                  const limit = Number.isFinite(el.duration) && el.duration > 0 ? el.duration - 0.2 : Infinity;
+                  el.currentTime = Math.min(el.currentTime + 10, limit);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/75 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-black/90"
+              >
+                <FastForward className="w-3.5 h-3.5" /> 10s
+              </button>
+            )}
+          </div>
         )}
         {ended && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/85 px-4 text-center">
