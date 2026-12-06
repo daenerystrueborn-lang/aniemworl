@@ -4,7 +4,7 @@ import { AlertCircle, Loader2, Play, RotateCcw, SkipForward, FastForward } from 
 import { getMiruSession, type MiruSession } from "@/lib/mirudl";
 import { subtitleTrackIndex, toWebVtt, manifestHasSubtitleTracks, type SubtitleFile } from "@/lib/subtitles";
 import { resolveRenderPlayback } from "@/lib/render-download";
-import { DEFAULT_INTRO_END, fetchIntroSkip, type IntroSkip } from "@/lib/skip-times";
+import { fetchIntroSkip, type IntroSkip } from "@/lib/skip-times";
 
 export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, onNext, hasPrev, hasNext, track, onTrackChange, onFailure, quality, onQualityChange, onDownload, downloading, onCancelDownload, animeId, malId, titles }: {
   animeId: string; malId: number | null; titles: string[];
@@ -254,13 +254,14 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
             {showSkipIntro && (
               <button
                 type="button"
-                onClick={() => {
-                  const el = video.current;
-                  if (!el) return;
-                  el.currentTime = (introRef.current?.end ?? DEFAULT_INTRO_END) + 0.2;
-                  void el.play().catch(() => { /* user can press play manually */ });
-                  setShowSkipIntro(false);
-                }}
+            onClick={() => {
+              const el = video.current;
+              const end = introRef.current?.end;
+              if (!el || end === undefined) return;
+              el.currentTime = end + 0.2;
+              void el.play().catch(() => { /* user can press play manually */ });
+              setShowSkipIntro(false);
+            }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/75 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-black/90"
               >
                 <SkipForward className="w-3.5 h-3.5" /> Skip Intro

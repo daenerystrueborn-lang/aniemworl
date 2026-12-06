@@ -3,11 +3,6 @@ export interface IntroSkip {
   end: number;
 }
 
-// Crowd-sourced opening windows come from AniSkip, keyed by MyAnimeList id.
-// When no verified times exist the button still appears over the usual
-// opening window so skipping stays available.
-export const DEFAULT_INTRO_END = 85;
-
 const CACHE_PREFIX = "skip-intro-";
 
 function readCache(key: string): IntroSkip | null {
@@ -27,6 +22,10 @@ function readCache(key: string): IntroSkip | null {
   return null;
 }
 
+// Crowd-sourced opening windows come from AniSkip, keyed by MyAnimeList id.
+// Returns verified times for this exact episode, or null when none exist —
+// the Skip Intro button must only appear while an intro is really playing,
+// never on a guessed schedule.
 export async function fetchIntroSkip(
   malId: number,
   episodeNumber: number,
@@ -45,7 +44,7 @@ export async function fetchIntroSkip(
       `https://api.aniskip.com/v2/skip-times/${malId}/${episodeNumber}?types[]=op&episodeLength=0`,
       { signal },
     );
-    if (!response.ok) throw new Error("Skip times unavailable");
+    if (!response.ok) return null;
     const json = await response.json();
     const results: { skipType?: string; type?: string; interval?: { startTime?: number; endTime?: number } }[] =
       Array.isArray(json?.results) ? json.results : [];
@@ -58,14 +57,12 @@ export async function fetchIntroSkip(
     const start = opening?.interval?.startTime;
     const end = opening?.interval?.endTime;
     if (typeof start !== "number" || typeof end !== "number" || end <= start) {
-      throw new Error("No opening interval in response");
+      return null;
     }
     const interval = { start, end };
     try { sessionStorage.setItem(key, JSON.stringify(interval)); } catch { /* storage unavailable */ }
     return interval;
   } catch {
-    // No verified times for this episode: fall back to the typical opening
-    // window instead of hiding the skip button. Never cached as fact.
-    return { start: 0, end: DEFAULT_INTRO_END };
+    return null;
   }
 }
