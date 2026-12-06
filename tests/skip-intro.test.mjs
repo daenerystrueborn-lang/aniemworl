@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchIntroSkip, DEFAULT_INTRO_END } from '../src/lib/skip-times.ts';
+import { fetchIntroSkip } from '../src/lib/skip-times.ts';
 
 const store = new Map();
 Object.defineProperty(globalThis, 'sessionStorage', {
@@ -38,7 +38,7 @@ test('parses the top-voted opening interval and caches it per episode', async t 
   assert.equal(requests, 1, 'second lookup must come from the session cache');
 });
 
-test('falls back to the default opening window when nothing matches, without caching it', async t => {
+test('returns null when nothing matches, without caching it', async t => {
   store.clear();
   let requests = 0;
   t.after(() => { globalThis.fetch = originalFetch; });
@@ -47,10 +47,21 @@ test('falls back to the default opening window when nothing matches, without cac
     return Response.json({ found: false, results: [] });
   };
 
-  assert.deepEqual(await fetchIntroSkip(1, 2), { start: 0, end: DEFAULT_INTRO_END });
-  assert.equal(store.size, 0, 'a guess must never be cached as fact');
+  assert.equal(await fetchIntroSkip(1, 2), null, 'no verified intro means no skip window');
+  assert.equal(store.size, 0);
   await fetchIntroSkip(1, 2);
-  assert.equal(requests, 2, 'fallback lookups retry on the next episode view');
+  assert.equal(requests, 2, 'empty lookups retry on the next episode view');
+});
+
+test('a guessed window is never invented when the API is unreachable', async t => {
+  store.clear();
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+
+  assert.equal(await fetchIntroSkip(1, 3), null);
+  assert.equal(store.size, 0);
 });
 
 test('rejects invalid ids without touching the network', async t => {
