@@ -103,6 +103,7 @@ function EpisodeList({
       if (selectedRef.current && containerRef.current) {
         const el = selectedRef.current;
         const container = containerRef.current;
+        if (typeof container.scrollTo !== "function") return;
         const top = el.getBoundingClientRect().top - container.getBoundingClientRect().top;
         container.scrollTo({ top: container.scrollTop + top - container.clientHeight / 2 + el.clientHeight / 2, behavior: "smooth" });
       }
@@ -552,6 +553,11 @@ export default function WatchPage() {
             ) : (
               <>
                 <IFramePlayer anilistId={id} episodeNumber={currentEp} track={track} onTrackChange={setTrack} />
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <button type="button" onClick={handlePrev} disabled={!hasPrev} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Previous</button>
+                  <button type="button" onClick={handleNext} disabled={!hasNext} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Next</button>
+                  <span className="text-muted-foreground">Episode {currentEp}{episodes.length ? ` of ${episodes.length}` : ""}</span>
+                </div>
                 <EpisodeDownload key={`${id}-${currentEp}`} animeId={id} malId={anime.malId} episodeNumber={currentEp} title={animeTitle} titles={titles} />
               </>
             )}
