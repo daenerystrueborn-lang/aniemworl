@@ -225,7 +225,10 @@ export async function searchAnime(opts: {
   if (!search && !genre && !opts.year && !opts.status && !opts.format) return { data: [] };
 
   const varDefs = ["$type: MediaType", "$perPage: Int"];
-  const filters = ["type: $type", `sort: ${search ? "SEARCH_MATCH" : "POPULARITY_DESC"}`, "isAdult: false"];
+  const filters = ["type: $type", `sort: ${search ? "SEARCH_MATCH" : "POPULARITY_DESC"}`];
+  // Text searches match every title, including 18+ entries (AniList only hides
+  // adult media when the query explicitly asks). Filter-only browsing stays SFW.
+  if (!search) filters.push("isAdult: false");
   const variables: Record<string, unknown> = { type, perPage };
   if (search) {
     varDefs.push("$search: String");
