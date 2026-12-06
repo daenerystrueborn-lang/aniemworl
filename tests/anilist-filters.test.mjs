@@ -45,6 +45,23 @@ test('trending tag filters combine with airing and format filters', async t => {
   await fetchTrending({ genre: 'Isekai', status: 'RELEASING', format: 'TV', perPage: 24 });
 });
 
+test('text searches include 18+ titles while filter-only browsing stays SFW', async t => {
+  mockAniList(t, ({ query, variables }) => {
+    assert.match(query, /search: \$search/);
+    assert.match(query, /sort: SEARCH_MATCH/);
+    assert.doesNotMatch(query, /isAdult/);
+    assert.equal(variables.search, 'overflow');
+  });
+  await searchAnime({ q: 'overflow', type: 'ANIME' });
+
+  mockAniList(t, ({ query }) => {
+    assert.doesNotMatch(query, /search:/);
+    assert.match(query, /sort: POPULARITY_DESC/);
+    assert.match(query, /isAdult: false/);
+  });
+  await searchAnime({ genre: 'Comedy', type: 'ANIME' });
+});
+
 test('unfiltered trending does not add a category constraint', async t => {
   mockAniList(t, ({ query, variables }) => {
     assert.doesNotMatch(query, /(?:tag|genre): \$/);
