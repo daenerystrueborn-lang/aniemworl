@@ -1,9 +1,10 @@
 import { readPlayerPreferences, savePlayerPreferences, readPlaybackPosition, savePlaybackPosition, resumePosition } from "@/lib/player-preferences";
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, Play, RotateCcw, SkipForward, FastForward } from "lucide-react";
 import { getMiruSession, type MiruSession } from "@/lib/mirudl";
 import { subtitleTrackIndex, toWebVtt, manifestHasSubtitleTracks, type SubtitleFile } from "@/lib/subtitles";
 import { resolveRenderPlayback } from "@/lib/render-download";
+import { DEFAULT_INTRO_END, fetchIntroSkip, type IntroSkip } from "@/lib/skip-times";
 
 export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, onNext, hasPrev, hasNext, track, onTrackChange, onFailure, quality, onQualityChange, onDownload, downloading, onCancelDownload, animeId, malId, titles }: {
   animeId: string; malId: number | null; titles: string[];
@@ -35,6 +36,24 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
     skipAutoSubtitleLookup.current = false;
     setAlternate(null); setSubtitleMessage("");
   }, [animeId, episodeNumber, track]);
+
+  // ── Skip intro + next-episode overlay ────────────────────────────
+  const [intro, setIntro] = useState<IntroSkip | null>(null);
+  const introRef = useRef<IntroSkip | null>(null);
+  introRef.current = intro;
+  const [showSkipIntro, setShowSkipIntro] = useState(false);
+  const [ended, setEnded] = useState(false);
+
+  useEffect(() => {
+    setIntro(null); setShowSkipIntro(false); setEnded(false);
+    if (!malId) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    fetchIntroSkip(malId, episodeNumber, controller.signal)
+      .then((interval) => { if (!cancelled && interval) setIntro(interval); })
+      .catch(() => { /* fetchIntroSkip falls back to the default window itself */ });
+    return () => { cancelled = true; controller.abort(); };
+  }, [malId, episodeNumber, animeId, track, quality, attempt]);
 
   useEffect(() => {
     resumeAt.current = readPlaybackPosition(animeId, episodeNumber);
@@ -68,10 +87,18 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
     el.addEventListener("loadedmetadata", restore, { once: true });
     window.addEventListener("pagehide", saveProgress);
     el.addEventListener("timeupdate", onTime); el.addEventListener("pause", saveProgress); el.addEventListener("volumechange", saveVolume);
+    const updateSkipIntro = () => {
+      const interval = introRef.current;
+      setShowSkipIntro(
+        !!interval && !el.ended && el.currentTime >= interval.start - 0.5 && el.currentTime < interval.end - 1,
+      );
+    };
+    el.addEventListener("timeupdate", updateSkipIntro);
     removeProgressListeners = () => {
       saveProgress();
       window.removeEventListener("pagehide", saveProgress);
       el.removeEventListener("loadedmetadata", restore); el.removeEventListener("timeupdate", onTime); el.removeEventListener("pause", saveProgress); el.removeEventListener("volumechange", saveVolume);
+      el.removeEventListener("timeupdate", updateSkipIntro);
     };
     setLoading(true);
     let failed = false;
@@ -221,7 +248,71 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
         {session && !activeAlternate && <span className="text-xs text-muted-foreground">{session.selectedQuality}</span>}
       </div>
       <div className="relative aspect-video rounded-xl overflow-hidden bg-black border border-border">
-        <video aria-label={`Video player for ${title}, episode ${episodeNumber}`} ref={video} crossOrigin="anonymous" controls playsInline preload="auto" className="w-full h-full" onEnded={() => { if (video.current) savePlaybackPosition(animeId, episodeNumber, video.current.duration, video.current.duration); if (autoNext && hasNext) onNext(); }} />
+        <video aria-label={`Video player for ${title}, episode ${episodeNumber}`} ref={video} crossOrigin="anonymous" controls playsInline preload="auto" className="w-full h-full" onEnded={() => { if (video.current) savePlaybackPosition(animeId, episodeNumber, video.current.duration, video.current.duration); if (autoNext && hasNext) onNext(); else setEnded(true); }} />
+        {!ended && (showSkipIntro || (!!episodeId && !loading)) && (
+          <div className="absolute bottom-14 right-3 z-10 flex items-center gap-2">
+            {showSkipIntro && (
+              <button
+                type="button"
+                onClick={() => {
+                  const el = video.current;
+                  if (!el) return;
+                  el.currentTime = (introRef.current?.end ?? DEFAULT_INTRO_END) + 0.2;
+                  void el.play().catch(() => { /* user can press play manually */ });
+                  setShowSkipIntro(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/75 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-black/90"
+              >
+                <SkipForward className="w-3.5 h-3.5" /> Skip Intro
+              </button>
+            )}
+            {episodeId && !loading && (
+              <button
+                type="button"
+                aria-label="Skip forward ten seconds"
+                onClick={() => {
+                  const el = video.current;
+                  if (!el) return;
+                  const limit = Number.isFinite(el.duration) && el.duration > 0 ? el.duration - 0.2 : Infinity;
+                  el.currentTime = Math.min(el.currentTime + 10, limit);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/75 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-black/90"
+              >
+                <FastForward className="w-3.5 h-3.5" /> 10s
+              </button>
+            )}
+          </div>
+        )}
+        {ended && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/85 px-4 text-center">
+            <p className="text-sm font-semibold text-white">Episode {episodeNumber} finished</p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {hasNext && (
+                <button
+                  type="button"
+                  onClick={() => { setEnded(false); onNext(); }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-bold text-accent-foreground transition-colors hover:bg-accent/90"
+                >
+                  <Play className="w-4 h-4 fill-accent-foreground" /> Next episode
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const el = video.current;
+                  if (!el) return;
+                  el.currentTime = 0;
+                  void el.play().catch(() => { /* user can press play manually */ });
+                  setEnded(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-black/60 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-black/80"
+              >
+                <RotateCcw className="w-4 h-4" /> Replay
+              </button>
+            </div>
+            {!hasNext && <p className="text-xs text-white/60">You've reached the latest available episode.</p>}
+          </div>
+        )}
         {loading && <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 gap-2 text-muted-foreground"><Loader2 className="w-8 h-8 animate-spin" /><span className="text-xs">Loading Server 1...</span></div>}
         {!episodeId && <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground px-4 text-center">Select a matching title and episode to play.</div>}
       </div>

@@ -577,6 +577,50 @@ test("reset cancels a pending search rather than reintroducing it after debounce
   assert.equal(new URLSearchParams(location.search).get("q"), null);
 });
 
+test("the player has a skip forward ten seconds control", async () => {
+  globalThis.fetch = async (raw) => {
+    assert.match(String(raw), /\/api\/mirudl\/play/);
+    return Response.json({
+      proxyHlsUrl: "/api/proxy/hls?token=test",
+      downloadUrl: "/api/download?token=test",
+      selectedQuality: "720p",
+    });
+  };
+  await show("player", {
+    animeId: "10",
+    malId: null,
+    titles: ["Example"],
+    episodeId: "ep1",
+    episodeNumber: 1,
+    title: "Example",
+    onPrev() {},
+    onNext() {},
+    hasPrev: false,
+    hasNext: true,
+    track: "dub",
+    onTrackChange() {},
+    onFailure(message) {
+      throw new Error(message);
+    },
+    quality: "720p",
+    onQualityChange() {},
+    onDownload() {},
+    downloading: false,
+    onCancelDownload() {},
+  });
+  await flush(80);
+  const video = document.querySelector("video");
+  await act(async () => video.dispatchEvent(new Event("loadedmetadata")));
+  await act(async () => video.dispatchEvent(new Event("canplay")));
+  await act(async () => { video.currentTime = 100; });
+  const skipButton = [...document.querySelectorAll("button")].find(
+    (button) => button.getAttribute("aria-label") === "Skip forward ten seconds",
+  );
+  assert.ok(skipButton, "skip forward control is visible while watching");
+  await click(skipButton);
+  assert.equal(video.currentTime, 110);
+});
+
 test("retrying Server 1 clears cached search errors before enabling the player again", async () => {
   history.replaceState({}, "", "/watch/10");
   const detail = {
