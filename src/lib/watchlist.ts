@@ -2,7 +2,7 @@ export const WATCHLIST_KEY = "animeastral-watchlist-v1";
 export type SavedStatus = "PLANNING" | "CURRENT" | "COMPLETED";
 export interface SavedTitle {
   id: number;
-  kind: "anime" | "manga" | "movie";
+  kind: "anime" | "manga" | "movie" | "tv";
   title: string;
   cover: string;
   status: SavedStatus;
@@ -22,7 +22,7 @@ export function parseWatchlist(raw: string | null): SavedTitle[] {
           !item ||
           !Number.isSafeInteger(item.id) ||
           item.id <= 0 ||
-          !["anime", "manga", "movie"].includes(item.kind) ||
+          !["anime", "manga", "movie", "tv"].includes(item.kind) ||
           typeof item.title !== "string" ||
           typeof item.cover !== "string" ||
           !["PLANNING", "CURRENT", "COMPLETED"].includes(item.status) ||

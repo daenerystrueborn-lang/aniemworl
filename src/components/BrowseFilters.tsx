@@ -1,9 +1,23 @@
+import { X } from "lucide-react";
 import {
+  EPISODE_RANGES,
   FORMATS,
   GENRES,
+  RATINGS,
+  SEASONS,
+  SORTS,
   STATUSES,
+  TAG_GENRES,
   type BrowseFilters as Filters,
 } from "@/lib/browse-filters";
+import FilterBar, { type FilterField } from "@/components/FilterBar";
+
+const SEASON_LABELS: Record<string, string> = {
+  WINTER: "Winter",
+  SPRING: "Spring",
+  SUMMER: "Summer",
+  FALL: "Fall",
+};
 
 export default function BrowseFilters({
   filters,
@@ -14,7 +28,7 @@ export default function BrowseFilters({
   update: (patch: Record<string, string>) => void;
   manga?: boolean;
 }) {
-  const options = FORMATS.filter((f) =>
+  const formats = FORMATS.filter((f) =>
     manga
       ? ["MANGA", "NOVEL", "ONE_SHOT"].includes(f)
       : !["MANGA", "NOVEL", "ONE_SHOT"].includes(f),
@@ -28,78 +42,131 @@ export default function BrowseFilters({
       ),
     ]),
   ].sort((a, b) => b - a);
+
+  const fields: FilterField[] = [
+    {
+      key: "genre",
+      label: "Genre",
+      allLabel: "All genres",
+      options: GENRES.map((genre) => ({
+        value: genre,
+        label: genre,
+        group: TAG_GENRES.has(genre) ? "Tags" : "Genres",
+      })),
+    },
+    {
+      key: "year",
+      label: "Release year",
+      allLabel: "Any year",
+      options: years.map((year) => ({ value: String(year), label: String(year) })),
+    },
+    ...(manga
+      ? []
+      : [
+          {
+            key: "season",
+            label: "Season",
+            allLabel: "Any season",
+            options: SEASONS.map((season) => ({
+              value: season,
+              label: SEASON_LABELS[season] || season,
+            })),
+          },
+        ]),
+    {
+      key: "status",
+      label: "Status",
+      allLabel: "All statuses",
+      options: STATUSES.map((status) => ({
+        value: status,
+        label: status.replace(/_/g, " ").toLowerCase(),
+      })),
+    },
+    {
+      key: "format",
+      label: "Format",
+      allLabel: "All formats",
+      options: formats.map((format) => ({ value: format, label: format })),
+    },
+    {
+      key: "rating",
+      label: "Minimum rating",
+      allLabel: "Any rating",
+      options: RATINGS,
+    },
+    ...(manga
+      ? []
+      : [
+          {
+            key: "episodes",
+            label: "Episode count",
+            allLabel: "Any length",
+            options: EPISODE_RANGES,
+          },
+        ]),
+    {
+      key: "sort",
+      label: "Sort by",
+      allLabel: "Default",
+      options: SORTS,
+    },
+  ];
+
+  const chips = [
+    { key: "genre", label: filters.genre },
+    { key: "tag", label: filters.tag },
+  ].filter((chip) => chip.label);
+
   return (
-    <fieldset className="flex flex-wrap gap-3 my-4 rounded-xl border border-border bg-card p-3">
-      <legend className="px-1 text-xs text-muted-foreground">
-        Filter titles
-      </legend>
-      <label className="text-xs text-muted-foreground">
-        Genre
-        <select
-          aria-label="Genre"
-          value={filters.genre}
-          onChange={(e) => update({ genre: e.target.value })}
-          className="block bg-muted rounded p-2 mt-1 text-foreground"
-        >
-          <option value="">All genres</option>
-          {GENRES.map((g) => (
-            <option key={g}>{g}</option>
-          ))}
-        </select>
-      </label>
-      <label className="text-xs text-muted-foreground">
-        Year
-        <select
-          aria-label="Release year"
-          value={filters.year}
-          onChange={(e) => update({ year: e.target.value })}
-          className="block w-28 bg-muted rounded p-2 mt-1 text-foreground"
-        >
-          <option value="">Any year</option>
-          {years.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="text-xs text-muted-foreground">
-        Status
-        <select
-          value={filters.status}
-          onChange={(e) => update({ status: e.target.value })}
-          className="block bg-muted rounded p-2 mt-1 text-foreground"
-        >
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s.replace(/_/g, " ").toLowerCase()}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="text-xs text-muted-foreground">
-        Format
-        <select
-          value={filters.format}
-          onChange={(e) => update({ format: e.target.value })}
-          className="block bg-muted rounded p-2 mt-1 text-foreground"
-        >
-          <option value="">All formats</option>
-          {options.map((f) => (
-            <option key={f}>{f}</option>
-          ))}
-        </select>
-      </label>
-      <button
-        type="button"
-        onClick={() =>
-          update({ genre: "", year: "", status: "", format: "", q: "" })
+    <>
+      <FilterBar
+        legend="Filter titles"
+        fields={fields}
+        values={{
+          genre: filters.genre,
+          year: filters.year,
+          season: filters.season,
+          status: filters.status,
+          format: filters.format,
+          rating: filters.rating,
+          episodes: filters.episodes,
+          sort: filters.sort,
+        }}
+        update={update}
+        reset={() =>
+          update({
+            q: "",
+            genre: "",
+            tag: "",
+            year: "",
+            season: "",
+            status: "",
+            format: "",
+            rating: "",
+            episodes: "",
+            sort: "",
+          })
         }
-        className="self-end px-3 py-2 text-xs rounded border border-border"
-      >
-        Reset filters
-      </button>
-    </fieldset>
+      />
+      {chips.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {chips.map((chip) => (
+            <span
+              key={chip.key}
+              className="inline-flex items-center gap-1.5 bg-accent/15 border border-accent/30 text-accent text-xs font-semibold px-3 py-1 rounded-full"
+            >
+              {chip.key === "tag" ? `Tag: ${chip.label}` : chip.label}
+              <button
+                aria-label={`Remove ${chip.key} filter`}
+                onClick={() => update({ [chip.key]: "" })}
+                className="hover:text-accent/70 transition-colors ml-0.5"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

@@ -18,7 +18,7 @@ import {
 } from "../src/lib/player-preferences.ts";
 import { animeReleaseState, movieReleaseState } from "../src/lib/release.ts";
 import { subtitleTrackIndex } from "../src/lib/subtitles.ts";
-import { fetchMovieCatalog } from "../src/lib/tmdb.ts";
+import { fetchCatalog, parseCatalogFilters } from "../src/lib/tmdb.ts";
 
 for (const [date, year, season] of [
   ["2026-01-01", 2026, "WINTER"],
@@ -55,18 +55,59 @@ test("shared filters validate values and round-trip without dropping other selec
     "2028",
   );
   const invalid = parseFilters(
-    "?year=nope&status=bad&genre=bad&format=bad&type=bad",
+    "?year=nope&status=bad&genre=<script>&tag=<img>&format=bad&type=bad" +
+      "&rating=11&season=monsoon&episodes=many&sort=DROP+TABLE&page=-3",
   );
   assert.deepEqual(invalid, {
     q: "",
     genre: "",
+    tag: "",
     year: "",
+    season: "",
     status: "",
     format: "",
+    rating: "",
+    episodes: "",
+    sort: "",
+    page: 1,
     type: "ANIME",
   });
   assert.equal(parseFilters("?type=MANGA&format=TV").format, "");
   assert.equal(parseFilters("?type=MANGA&format=NOVEL").format, "NOVEL");
+  // Genre and tag chips on detail pages link to any name AniList uses.
+  assert.equal(parseFilters("?genre=Mahou+Shoujo").genre, "Mahou Shoujo");
+  assert.equal(parseFilters("?tag=Male+Protagonist").tag, "Male Protagonist");
+});
+
+test("rating, season, episode count, sort and page all reach the API request", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  globalThis.fetch = async (_, options) => {
+    const { query, variables } = JSON.parse(options.body);
+    assert.match(query, /Page\(page: \$page, perPage: \$perPage\)/);
+    assert.match(query, /pageInfo \{ hasNextPage \}/);
+    assert.match(query, /averageScore_greater: \$minScore/);
+    assert.match(query, /season: \$season/);
+    assert.match(query, /seasonYear: \$seasonYear/);
+    assert.match(query, /episodes_greater: \$episodesMin/);
+    assert.match(query, /episodes_lesser: \$episodesMax/);
+    assert.match(query, /sort: SCORE_DESC/);
+    assert.equal(variables.minScore, 79);
+    assert.equal(variables.season, "SUMMER");
+    assert.equal(variables.seasonYear, 2026);
+    assert.equal(variables.episodesMin, 12);
+    assert.equal(variables.episodesMax, 25);
+    assert.equal(variables.page, 3);
+    return Response.json({
+      data: { Page: { pageInfo: { hasNextPage: true }, media: [] } },
+    });
+  };
+  const result = await browseMedia(
+    parseFilters("?rating=80&season=SUMMER&year=2026&episodes=standard&sort=SCORE_DESC&page=3"),
+  );
+  assert.deepEqual(result, { items: [], hasNextPage: true });
 });
 
 test("all anime search filters are combined in the API request, including Isekai tags", async (t) => {
@@ -105,7 +146,10 @@ test("unfiltered browse uses trending and API failures propagate to retry UI", a
     assert.match(JSON.parse(options.body).query, /sort: TRENDING_DESC/);
     return Response.json({ data: { Page: { media: [] } } });
   };
-  assert.deepEqual(await browseMedia(parseFilters("")), []);
+  assert.deepEqual(await browseMedia(parseFilters("")), {
+    items: [],
+    hasNextPage: false,
+  });
   globalThis.fetch = async () => new Response("", { status: 429 });
   await assert.rejects(browseMedia(parseFilters("?year=2027")), /429/);
 });
@@ -232,34 +276,131 @@ test("official release is distinct from stream availability and cancelled/unknow
   assert.equal(animeReleaseState({ status: "FINISHED" }, now), "released");
 });
 
-test("movie catalog uses one discovery call with shareable filters, no per-card IMDb lookups", async (t) => {
+test("movie and TV catalog applies the same filters to both types, with no per-card IMDb lookups", async (t) => {
   const original = globalThis.fetch;
   t.after(() => {
     globalThis.fetch = original;
   });
-  let count = 0;
+  const requested = [];
   globalThis.fetch = async (raw) => {
-    count++;
     const url = new URL(raw);
-    assert.equal(url.pathname, "/3/discover/movie");
-    assert.equal(url.searchParams.get("with_genres"), "28");
-    assert.equal(url.searchParams.get("primary_release_year"), "2027");
-    assert.equal(
-      url.searchParams.get("primary_release_date.gte"),
-      "2026-12-05",
-    );
+    requested.push(url.pathname);
+    if (url.pathname === "/3/discover/movie") {
+      assert.equal(url.searchParams.get("with_genres"), "28");
+      assert.equal(url.searchParams.get("primary_release_year"), "2027");
+      assert.equal(
+        url.searchParams.get("primary_release_date.gte"),
+        "2026-12-05",
+      );
+      assert.equal(url.searchParams.get("vote_average.gte"), "7");
+      return Response.json({
+        results: [
+          {
+            id: 1,
+            title: "Action movie",
+            release_date: "2027-01-01",
+            genre_ids: [28],
+            popularity: 50,
+          },
+        ],
+        total_pages: 3,
+      });
+    }
+    assert.equal(url.pathname, "/3/discover/tv");
+    assert.equal(url.searchParams.get("with_genres"), "10759");
+    assert.equal(url.searchParams.get("first_air_date_year"), "2027");
+    assert.equal(url.searchParams.get("first_air_date.gte"), "2026-12-05");
     return Response.json({
       results: [
-        { id: 1, title: "Action", release_date: "2027-01-01", genre_ids: [28] },
+        {
+          id: 2,
+          name: "Action series",
+          first_air_date: "2027-02-01",
+          genre_ids: [10759],
+          popularity: 80,
+        },
       ],
-      total_pages: 3,
+      total_pages: 2,
     });
   };
-  const result = await fetchMovieCatalog(
-    { year: "2027", genre: "28", status: "upcoming" },
+  const result = await fetchCatalog(
+    parseCatalogFilters("?genre=Action&year=2027&status=upcoming&rating=7"),
     new Date("2026-12-04T00:00:00Z"),
   );
-  assert.equal(result.results.length, 1);
+  assert.deepEqual(
+    result.results.map((item) => [item.mediaType, item.title]),
+    [
+      ["tv", "Action series"],
+      ["movie", "Action movie"],
+    ],
+  );
   assert.equal(result.pages, 3);
-  assert.equal(count, 1);
+  assert.deepEqual(requested.sort(), ["/3/discover/movie", "/3/discover/tv"]);
+});
+
+test("catalog search returns TV series as well as movies and filters the result page", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  globalThis.fetch = async (raw) => {
+    const url = new URL(raw);
+    assert.equal(url.pathname, "/3/search/multi");
+    assert.equal(url.searchParams.get("query"), "the mentalist");
+    return Response.json({
+      results: [
+        {
+          id: 1,
+          media_type: "tv",
+          name: "The Mentalist",
+          first_air_date: "2008-09-23",
+          genre_ids: [80, 18],
+          vote_average: 8.1,
+          popularity: 90,
+        },
+        {
+          id: 2,
+          media_type: "movie",
+          title: "The Mentalist",
+          release_date: "2015-01-01",
+          genre_ids: [18],
+          vote_average: 5.2,
+          popularity: 10,
+        },
+        { id: 3, media_type: "person", name: "Simon Baker" },
+      ],
+      total_pages: 1,
+    });
+  };
+  const all = await fetchCatalog(parseCatalogFilters("?q=the+mentalist"));
+  assert.deepEqual(
+    all.results.map((item) => item.mediaType),
+    ["tv", "movie"],
+  );
+  const rated = await fetchCatalog(
+    parseCatalogFilters("?q=the+mentalist&rating=8"),
+  );
+  assert.deepEqual(
+    rated.results.map((item) => item.title),
+    ["The Mentalist"],
+  );
+  assert.equal(rated.results[0].mediaType, "tv");
+});
+
+test("catalog filters validate values and still understand movie genre ids", () => {
+  assert.deepEqual(
+    parseCatalogFilters("?genre=28&format=tv&rating=9&sort=random&page=0"),
+    {
+      q: "",
+      genre: "Action",
+      year: "",
+      status: "",
+      format: "tv",
+      rating: "",
+      sort: "",
+      page: 1,
+    },
+  );
+  // A TV-only genre has no movie id, so movies are left out of that listing.
+  assert.equal(parseCatalogFilters("?genre=kids").genre, "Kids");
 });

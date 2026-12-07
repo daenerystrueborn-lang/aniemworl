@@ -24,6 +24,7 @@ const MoviesPage = lazy(() => import("@/pages/movies"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const MovieDetailPage = lazy(() => import("@/pages/movie-detail"));
+const TvDetailPage = lazy(() => import("@/pages/tv-detail"));
 const WatchlistPage = lazy(() => import("@/pages/watchlist"));
 
 const queryClient = new QueryClient({
@@ -66,6 +67,7 @@ export function RouterInner() {
               <Route path="/watchlist" component={WatchlistPage} />
               <Route path="/movies/:id" component={MovieDetailPage} />
               <Route path="/movies" component={MoviesPage} />
+              <Route path="/tv/:id" component={TvDetailPage} />
               <Route path="/watch/:id" component={WatchPage} />
               <Route path="/oauth" component={OAuthCallbackPage} />
               <Route path="/wiki/:id" component={WikiDetailPage} />

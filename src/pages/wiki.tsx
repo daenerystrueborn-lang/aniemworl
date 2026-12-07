@@ -3,34 +3,21 @@ import { Link } from "wouter";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import BrowseFilters from "@/components/BrowseFilters";
 import { browseMedia } from "@/lib/browse-media";
-import { Search, Star, Loader2, TrendingUp, X } from "lucide-react";
+import { Search, Star, Loader2, TrendingUp } from "lucide-react";
 import CharacterStrip from "../components/CharacterStrip";
-
-interface AnimeItem {
-  id: number;
-  title: string;
-  cover: string;
-  genres: string[];
-  score: number | null;
-  format: string;
-  episodes: number | null;
-  chapters: number | null;
-  year: number | null;
-}
 
 const TYPES = ["Anime", "Manga"] as const;
 
 export default function WikiPage() {
   const { filters, input: search, setInput: handleInput, update } = useUrlFilters();
   const debouncedSearch = filters.q;
-  const genre = filters.genre;
+  const category = filters.genre || filters.tag;
   const mediaType = filters.type === "MANGA" ? "Manga" : "Anime";
-  const { data, isLoading, isError, refetch } = useQuery<AnimeItem[]>({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["wiki-search", filters], queryFn: () => browseMedia(filters), staleTime: 2 * 60 * 1000,
   });
-  const clearGenre = () => update({ genre: "" });
 
-  const showing = debouncedSearch ? `Results for "${debouncedSearch}"` : genre ? `${genre} ${mediaType}` : `Trending ${mediaType}`;
+  const showing = debouncedSearch ? `Results for "${debouncedSearch}"` : category ? `${category} ${mediaType}` : `Trending ${mediaType}`;
 
   return (
     <div className="min-h-screen bg-background">
@@ -72,20 +59,8 @@ export default function WikiPage() {
 
         <BrowseFilters filters={filters} update={update} manga={filters.type === "MANGA"} />
 
-        {/* Active genre filter chip */}
-        {genre && (
-          <div className="mb-4 flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 bg-accent/15 border border-accent/30 text-accent text-xs font-semibold px-3 py-1 rounded-full">
-              {genre}
-              <button aria-label="Remove genre filter" onClick={clearGenre} className="hover:text-accent/70 transition-colors ml-0.5">
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          </div>
-        )}
-
         <div className="flex items-center gap-2 mb-4">
-          {!debouncedSearch && !genre && <TrendingUp className="w-4 h-4 text-accent" />}
+          {!debouncedSearch && !category && <TrendingUp className="w-4 h-4 text-accent" />}
           <h2 className="text-sm font-semibold text-foreground">{showing}</h2>
         </div>
 
@@ -98,11 +73,11 @@ export default function WikiPage() {
             <p>Could not load titles. Please try again.</p>
             <button onClick={() => void refetch()} className="mt-3 text-accent hover:underline">Try again</button>
           </div>
-        ) : !data?.length ? (
+        ) : !data?.items.length ? (
           <div className="text-center text-muted-foreground py-16 text-sm">No results found.</div>
         ) : (
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
-            {data.map((item) => (
+            {data.items.map((item) => (
               <Link key={item.id} href={`/wiki/${item.id}`} className="group cursor-pointer">
                 <div className="aspect-[2/3] rounded-lg overflow-hidden border border-border bg-muted mb-1.5 relative">
                   {item.cover ? (

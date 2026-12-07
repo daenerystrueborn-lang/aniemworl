@@ -7,7 +7,7 @@ import { useAuth } from "../lib/auth-context";
 const navLinks = [
   { label: "Home", href: "/home" },
   { label: "Browse", href: "/anime" },
-  { label: "Movies", href: "/movies" },
+  { label: "Movies & TV", href: "/movies" },
   { label: "Rankings", href: "/rankings" },
   { label: "Wiki", href: "/wiki" },
   { label: "Watchlist", href: "/watchlist" },

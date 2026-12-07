@@ -10,9 +10,11 @@ export function useUrlFilters() {
   useEffect(() => {
     setInput(filters.q);
   }, [filters.q]);
+  // Changing any filter starts again from the first page.
   const update = (patch: Record<string, string>, replace = false) => {
+    const next = "page" in patch ? patch : { ...patch, page: "" };
     if (Object.prototype.hasOwnProperty.call(patch, "q")) setInput(patch.q);
-    navigate(`${location.split("?")[0]}${updateSearch(raw, patch)}`, {
+    navigate(`${location.split("?")[0]}${updateSearch(raw, next)}`, {
       replace,
     });
   };

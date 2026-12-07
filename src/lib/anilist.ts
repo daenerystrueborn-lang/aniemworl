@@ -1,5 +1,20 @@
 import type { PartialReleaseDate } from "./release.ts";
 import { collectSeasonChain, labelSeasons, type SeasonMedia } from "./anime-seasons.ts";
+import {
+  SEASONS,
+  SORTS,
+  TAG_GENRES,
+  latestSeasonYear,
+} from "./browse-filters.ts";
+import {
+  addMediaToGraph,
+  addPlaceholders,
+  collapseByFranchise,
+  createFranchiseGraph,
+  dedupeRankings,
+  isMovieFormat,
+  unexpandedIds,
+} from "./rankings.ts";
 
 // Direct-to-AniList client. Runs entirely in the browser — no backend needed.
 // AniList's GraphQL API (https://graphql.anilist.co) sends CORS headers that
@@ -99,8 +114,6 @@ function mapMedia(m: Record<string, any>): AnimeMedia {
 export type MediaType = "ANIME" | "MANGA";
 
 // Some browse categories are AniList tags, not top-level genres.
-const TAG_CATEGORIES = new Set(["Isekai", "Historical", "Military", "School"]);
-
 function addCategoryFilter(
   category: string | null,
   varDefs: string[],
@@ -108,7 +121,7 @@ function addCategoryFilter(
   variables: Record<string, unknown>,
 ) {
   if (!category) return;
-  const field = TAG_CATEGORIES.has(category) ? "tag" : "genre";
+  const field = TAG_GENRES.has(category) ? "tag" : "genre";
   varDefs.push(`$${field}: String`);
   filters.push(`${field}: $${field}`);
   variables[field] = category;
@@ -163,6 +176,62 @@ export async function fetchAnticipatedAnime(): Promise<AnimeMedia[]> {
 }
 
 // ── /anime/rankings ──────────────────────────────────────────────
+// AniList lists every season, part and movie as its own entry. Rankings
+// collapse those into one row per show, named after the first entry of its
+// relation chain ("Gintama Season 3" and "Gintama: THE VERY FINAL" both
+// become "Gintama"), and keep movies out of the series list.
+const RELATION_LOOKUP_QUERY = `
+  query ($ids: [Int]) {
+    Page(perPage: 50) {
+      media(id_in: $ids, type: ANIME) {
+        id title { english romaji }
+        relations { edges { relationType node { id type } } }
+      }
+    }
+  }
+`;
+
+// A second page is fetched when the first collapses to too few shows.
+const MAX_RANKING_PAGES = 2;
+const RANKING_TARGET_ROWS = 40;
+// One request per hop back through a relation chain. Deeper chains stay
+// partial and are named from the part their titles share instead.
+const MAX_EXPANSION_ROUNDS = 3;
+
+// Relations barely change, so the graph is kept for the session and shared
+// by every rankings request instead of being rebuilt on each filter change.
+const franchiseGraph = createFranchiseGraph();
+const franchiseAttempted = new Set<number>();
+
+export function clearFranchiseCache(): void {
+  franchiseGraph.clear();
+  franchiseAttempted.clear();
+}
+
+// Load relations for the listed entries and everything they link back to, so
+// chains can be followed to their root. Chains that stay unresolved fall
+// back to title matching.
+async function expandFranchiseGraph(seeds: number[]): Promise<void> {
+  for (let round = 0; round < MAX_EXPANSION_ROUNDS; round++) {
+    const pending = unexpandedIds(franchiseGraph, seeds).filter(
+      (id) => !franchiseAttempted.has(id),
+    );
+    if (pending.length === 0) return;
+    for (let offset = 0; offset < pending.length; offset += 50) {
+      const ids = pending.slice(offset, offset + 50);
+      let json;
+      try {
+        json = await anilistQuery(RELATION_LOOKUP_QUERY, { ids });
+      } catch {
+        // Rate limited or offline: keep what is already known.
+        return;
+      }
+      ids.forEach((id) => franchiseAttempted.add(id));
+      addMediaToGraph(franchiseGraph, json.data?.Page?.media ?? []);
+    }
+  }
+}
+
 export async function fetchRankings(opts: {
   type?: MediaType;
   perPage?: number;
@@ -177,11 +246,12 @@ export async function fetchRankings(opts: {
     ? (opts.sort as string) : "SCORE_DESC";
   const { year = null, season = null, format = null } = opts;
   const hasFilters = year !== null || season !== null || format !== null;
+  const isSeriesList = type === "ANIME" && format !== "MOVIE";
 
   const query = hasFilters
     ? `
-      query ($type: MediaType, $perPage: Int, $sort: [MediaSort], $year: Int, $season: MediaSeason, $format: MediaFormat) {
-        Page(perPage: $perPage) {
+      query ($type: MediaType, $page: Int, $perPage: Int, $sort: [MediaSort], $year: Int, $season: MediaSeason, $format: MediaFormat) {
+        Page(page: $page, perPage: $perPage) {
           media(type: $type, sort: $sort, isAdult: false, seasonYear: $year, season: $season, format: $format) {
             ${MEDIA_FIELDS}
           }
@@ -189,8 +259,8 @@ export async function fetchRankings(opts: {
       }
     `
     : `
-      query ($type: MediaType, $perPage: Int, $sort: [MediaSort]) {
-        Page(perPage: $perPage) {
+      query ($type: MediaType, $page: Int, $perPage: Int, $sort: [MediaSort]) {
+        Page(page: $page, perPage: $perPage) {
           media(type: $type, sort: $sort, isAdult: false, minimumTagRank: 60) {
             ${MEDIA_FIELDS}
           }
@@ -198,45 +268,98 @@ export async function fetchRankings(opts: {
       }
     `;
 
-  const variables: Record<string, unknown> = { type, perPage, sort: [sort] };
-  if (year) variables.year = year;
-  if (season) variables.season = season;
-  if (format) variables.format = format;
+  const baseVariables: Record<string, unknown> = { type, perPage, sort: [sort] };
+  if (year) baseVariables.year = year;
+  if (season) baseVariables.season = season;
+  if (format) baseVariables.format = format;
 
-  const json = await anilistQuery(query, variables);
-  return { data: (json.data?.Page?.media ?? []).map(mapMedia) };
+  const items: AnimeMedia[] = [];
+  for (let page = 1; page <= MAX_RANKING_PAGES; page++) {
+    const json = await anilistQuery(query, { ...baseVariables, page });
+    const fetched: AnimeMedia[] = (json.data?.Page?.media ?? []).map(mapMedia);
+    // Series rankings leave movies to the "Anime Movies" category.
+    items.push(
+      ...(isSeriesList
+        ? fetched.filter((item) => !isMovieFormat(item.format))
+        : fetched),
+    );
+    if (fetched.length < perPage) break;
+    // Cheap title-only estimate: enough distinct names to fill the list?
+    if (dedupeRankings(items).length >= RANKING_TARGET_ROWS) break;
+  }
+
+  if (type !== "ANIME") return { data: dedupeRankings(items).slice(0, perPage) };
+
+  addPlaceholders(franchiseGraph, items);
+  await expandFranchiseGraph(items.map((item) => item.id));
+  return { data: collapseByFranchise(items, franchiseGraph).slice(0, perPage) };
 }
 
 // ── /anime/search ────────────────────────────────────────────────
+const SORT_VALUES = new Set(SORTS.map((option) => option.value));
+const EPISODE_BOUNDS: Record<string, { greater: number; lesser?: number }> = {
+  short: { greater: 0, lesser: 13 },
+  standard: { greater: 12, lesser: 25 },
+  long: { greater: 24, lesser: 50 },
+  verylong: { greater: 49 },
+};
+
 export async function searchAnime(opts: {
   q?: string;
   type?: MediaType;
   perPage?: number;
+  page?: number;
   genre?: string | null;
+  tag?: string | null;
   year?: number | null;
+  season?: string | null;
   status?: string | null;
   format?: string | null;
-} = {}): Promise<{ data: AnimeMedia[] }> {
+  minScore?: number | null;
+  episodes?: string | null;
+  sort?: string | null;
+} = {}): Promise<{ data: AnimeMedia[]; hasNextPage: boolean }> {
   const search = (opts.q || "").trim();
   const type = opts.type === "MANGA" ? "MANGA" : "ANIME";
   const perPage = Math.min(opts.perPage || 20, 50);
+  const page = Math.max(1, Math.floor(opts.page || 1));
   const genre = opts.genre || null;
+  const tag = opts.tag || null;
+  const season =
+    type === "ANIME" && SEASONS.includes(opts.season as (typeof SEASONS)[number])
+      ? (opts.season as string)
+      : null;
+  const minScore = Number.isFinite(opts.minScore) ? Number(opts.minScore) : null;
+  const episodes =
+    opts.episodes && EPISODE_BOUNDS[opts.episodes] ? EPISODE_BOUNDS[opts.episodes] : null;
+  const sort =
+    opts.sort && SORT_VALUES.has(opts.sort)
+      ? opts.sort
+      : search
+        ? "SEARCH_MATCH"
+        : "POPULARITY_DESC";
 
-  if (!search && !genre && !opts.year && !opts.status && !opts.format) return { data: [] };
-
-  const varDefs = ["$type: MediaType", "$perPage: Int"];
-  const filters = ["type: $type", `sort: ${search ? "SEARCH_MATCH" : "POPULARITY_DESC"}`];
+  const varDefs = ["$type: MediaType", "$page: Int", "$perPage: Int"];
+  const filters = ["type: $type", `sort: ${sort}`];
   // Text searches match every title, including 18+ entries (AniList only hides
   // adult media when the query explicitly asks). Filter-only browsing stays SFW.
   if (!search) filters.push("isAdult: false");
-  const variables: Record<string, unknown> = { type, perPage };
+  const variables: Record<string, unknown> = { type, page, perPage };
   if (search) {
     varDefs.push("$search: String");
     filters.push("search: $search");
     variables.search = search;
   }
   addCategoryFilter(genre, varDefs, filters, variables);
-  if (opts.year) {
+  if (tag) { varDefs.push("$tag: String"); filters.push("tag: $tag"); variables.tag = tag; }
+  if (season) {
+    // seasonYear also covers the tail of the previous year (Winter 2017
+    // includes December 2016), so it replaces the start-date bounds.
+    varDefs.push("$season: MediaSeason", "$seasonYear: Int");
+    filters.push("season: $season", "seasonYear: $seasonYear");
+    variables.season = season;
+    variables.seasonYear = opts.year || latestSeasonYear(season);
+  } else if (opts.year) {
     varDefs.push("$fromDate: FuzzyDateInt", "$toDate: FuzzyDateInt");
     filters.push("startDate_greater: $fromDate", "startDate_lesser: $toDate");
     variables.fromDate = opts.year * 10000 - 1;
@@ -244,10 +367,26 @@ export async function searchAnime(opts: {
   }
   if (opts.status) { varDefs.push("$status: MediaStatus"); filters.push("status: $status"); variables.status = opts.status; }
   if (opts.format) { varDefs.push("$format: MediaFormat"); filters.push("format: $format"); variables.format = opts.format; }
+  if (minScore && minScore > 0) {
+    varDefs.push("$minScore: Int");
+    filters.push("averageScore_greater: $minScore");
+    variables.minScore = minScore - 1;
+  }
+  if (episodes) {
+    varDefs.push("$episodesMin: Int");
+    filters.push("episodes_greater: $episodesMin");
+    variables.episodesMin = episodes.greater;
+    if (episodes.lesser !== undefined) {
+      varDefs.push("$episodesMax: Int");
+      filters.push("episodes_lesser: $episodesMax");
+      variables.episodesMax = episodes.lesser;
+    }
+  }
 
   const query = `
     query (${varDefs.join(", ")}) {
-      Page(perPage: $perPage) {
+      Page(page: $page, perPage: $perPage) {
+        pageInfo { hasNextPage }
         media(${filters.join(", ")}) {
           ${MEDIA_FIELDS}
         }
@@ -256,7 +395,56 @@ export async function searchAnime(opts: {
   `;
 
   const json = await anilistQuery(query, variables);
-  return { data: (json.data?.Page?.media ?? []).map(mapMedia) };
+  return {
+    data: (json.data?.Page?.media ?? []).map(mapMedia),
+    hasNextPage: !!json.data?.Page?.pageInfo?.hasNextPage,
+  };
+}
+
+// ── /anime/recent ────────────────────────────────────────────────
+// The latest episodes that have aired, newest first, one entry per anime.
+export interface RecentEpisode {
+  id: number;
+  episode: number;
+  airingAt: number;
+  media: AnimeMedia;
+}
+
+export async function fetchRecentEpisodes(
+  days = 7,
+  perPage = 50,
+  now = new Date(),
+): Promise<RecentEpisode[]> {
+  const end = Math.floor(now.getTime() / 1000);
+  const start = end - days * 86400;
+  const json = await anilistQuery(`
+    query ($start: Int, $end: Int, $perPage: Int) {
+      Page(perPage: $perPage) {
+        airingSchedules(airingAt_greater: $start, airingAt_lesser: $end, sort: TIME_DESC) {
+          id airingAt episode
+          media {
+            isAdult
+            ${MEDIA_FIELDS}
+          }
+        }
+      }
+    }
+  `, { start, end, perPage: Math.min(perPage, 50) });
+
+  const seen = new Set<number>();
+  const recent: RecentEpisode[] = [];
+  for (const schedule of json.data?.Page?.airingSchedules ?? []) {
+    const media = schedule.media;
+    if (!media || media.isAdult || seen.has(media.id)) continue;
+    seen.add(media.id);
+    recent.push({
+      id: schedule.id,
+      episode: schedule.episode,
+      airingAt: schedule.airingAt,
+      media: mapMedia(media),
+    });
+  }
+  return recent;
 }
 
 // Lightweight refresh for saved titles; avoid fetching cast/relations per card.

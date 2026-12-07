@@ -54,3 +54,18 @@ export function animeReleaseState(media: { status?: string | null; startDate?: P
   if (media.status === "NOT_YET_RELEASED" || media.startDate?.year) return "upcoming";
   return "unknown";
 }
+
+// TMDB series statuses: Returning Series, Ended, Canceled, Planned,
+// In Production, Pilot.
+export function tvReleaseState(show: { status?: string; releaseDate?: string | null }, now = new Date()): ReleaseState {
+  if (show.status === "Canceled" || show.status === "Cancelled") return "cancelled";
+  if (["Planned", "In Production", "Pilot"].includes(show.status || "")) return "upcoming";
+  if (isValidReleaseDate(show.releaseDate) && show.releaseDate > todayUtc(now)) return "upcoming";
+  if (isValidReleaseDate(show.releaseDate) && ["Returning Series", "Ended"].includes(show.status || "")) return "released";
+  return "unknown";
+}
+
+// An episode is watchable only once its own air date has passed.
+export function canPlayEpisode(episode: { airDate?: string | null }, now = new Date()) {
+  return isValidReleaseDate(episode.airDate) && episode.airDate <= todayUtc(now);
+}

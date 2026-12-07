@@ -10,6 +10,7 @@ import AnticipatedReleases from "@/components/AnticipatedReleases";
 import { canPlayAnime, formatReleaseDate, type PartialReleaseDate } from "@/lib/release";
 import AiringSchedule from "@/components/AiringSchedule";
 import ContinueWatching from "@/components/ContinueWatching";
+import LatestReleases from "@/components/LatestReleases";
 
 const CATEGORIES = ["Anime", "Anime Movies"] as const;
 type Category = typeof CATEGORIES[number];
@@ -445,6 +446,11 @@ export default function HomePage() {
           <ContinueWatching />
         </FadeIn>
 
+        {/* ── Latest Releases ── */}
+        <FadeIn delay={30}>
+          <LatestReleases />
+        </FadeIn>
+
         <FadeIn><AnticipatedReleases type="anime" /></FadeIn>
         <FadeIn delay={50}><AnticipatedReleases type="movies" /></FadeIn>
 
@@ -518,7 +524,7 @@ export default function HomePage() {
               {(["Action", "Fantasy", "Romance", "Horror", "Sci-Fi", "Mystery", "Slice of Life", "Sports", "Historical", "Psychological", "Mecha", "Isekai"] as const).map((g, idx) => (
                 <BlurFade key={g} delay={idx * 30} inView>
                   <button
-                    onClick={() => navigate(`/wiki?genre=${encodeURIComponent(g)}`)}
+                    onClick={() => navigate(`/anime?genre=${encodeURIComponent(g)}`)}
                     className="w-full flex flex-col items-center justify-center gap-2 px-2 py-4 rounded-2xl border border-border bg-card text-muted-foreground hover:text-foreground hover:border-accent/40 hover:bg-muted hover:shadow-lg hover:shadow-accent/5 hover:-translate-y-1 active:scale-95 transition-all duration-200"
                   >
                     {GenreIcons[g] ?? <Film className="w-6 h-6" />}

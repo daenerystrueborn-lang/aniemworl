@@ -18,7 +18,7 @@ export default function AnimePage() {
       : filters.format,
   };
   const {
-    data: items = [],
+    data,
     isLoading,
     isError,
     refetch,
@@ -27,6 +27,11 @@ export default function AnimePage() {
     queryFn: () => browseMedia(effective),
     staleTime: 5 * 60 * 1000,
   });
+  const items = data?.items ?? [];
+  const goToPage = (page: number) => {
+    update({ page: page <= 1 ? "" : String(page) });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   return (
     <div className="min-h-screen bg-background pt-24 pb-20 px-4 sm:px-6">
       <div className="max-w-7xl mx-auto">
@@ -160,6 +165,23 @@ export default function AnimePage() {
                   </div>
                 </article>
               ))}
+            </div>
+            <div className="flex items-center justify-center gap-4 mt-8 text-sm">
+              <button
+                disabled={filters.page <= 1}
+                onClick={() => goToPage(filters.page - 1)}
+                className="border border-border rounded px-3 py-2 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <span role="status">Page {filters.page}</span>
+              <button
+                disabled={!data?.hasNextPage}
+                onClick={() => goToPage(filters.page + 1)}
+                className="border border-border rounded px-3 py-2 disabled:opacity-40"
+              >
+                Next
+              </button>
             </div>
           </>
         )}

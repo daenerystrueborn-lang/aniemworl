@@ -3,16 +3,20 @@
 ## Catalogs and rankings
 
 - **Anime Movies** means AniList anime films, on both Home and Rankings. Those sections link to anime-film browsing (`/anime?format=MOVIE`).
-- **Movies** in navigation is the general TMDB catalog, with detail pages at `/movies/:id`.
+- **Movies & TV** in navigation is the TMDB catalog of movies *and* TV series. Detail pages are `/movies/:id` and `/tv/:id`; a search for a series title returns the series, not only the movie of the same name.
+- Home shows a **Latest Releases** row: AniList airing schedules from the past seven days, newest first, one card per anime, linking to the episode.
 - The real application entry point is `src/main.tsx` → `src/App.tsx`. The root `App.tsx` re-exports that implementation to prevent divergent route tables.
 - Rankings calculate the year and winter/spring/summer/fall season from the current UTC date instead of a hardcoded season. Category, sort, and timeframe selections are shareable URLs.
 
 ## Browsing and search
 
-- Anime and Wiki URLs preserve search, genre/tag, year, release status, and format. Wiki additionally preserves anime/manga type.
+- Anime and Wiki URLs preserve search, genre/tag, year, season, release status, format, minimum rating, episode-count range, sort order, and page. Wiki additionally preserves anime/manga type.
+- Browse lists AniList genres plus popular tags (Isekai, Mecha, Villainess, …); tag categories are sent as `tag`, everything else as `genre`. Season and episode-count filters apply to anime only.
+- Genre and tag chips on an anime or manga detail page open Browse with that filter applied (`/anime?genre=…`, `/anime?tag=…`).
+- Movies & TV have the matching controls: format (movies/TV shows), genre, release year, minimum rating, release schedule, and sort order. TV-only genres (Kids, News, Reality, Soap, Talk) simply leave movies out of that listing.
 - Invalid values are ignored. Manga-only formats are not sent as anime formats, or vice versa.
 - Search and filters combine in the AniList API request. Year uses start-date bounds so it also works for manga instead of relying on anime-only seasonal metadata.
-- Movies use one TMDB discovery/search request per result page, rather than resolving IMDb IDs separately for every card.
+- Movies & TV use one TMDB discovery request per type per result page, or one `/search/multi` request when a query is typed, rather than resolving IMDb IDs separately for every card.
 - TMDB supports year filtering for search; genre and release-schedule filtering on search results is applied **per page**, explicitly explained in the UI. Discovery applies those filters server-side as well. Next/Previous still let users explore all result pages.
 - Reset cancels pending search edits. Back/forward navigation is authoritative. Request errors show retry actions rather than masquerading as empty results.
 
@@ -20,7 +24,7 @@
 
 - “Plan to Watch” is available on upcoming cards, anime and movie detail pages, and catalog cards. It works without signing in.
 - Local titles are stored under `animeastral-watchlist-v1`. IDs are namespaced by catalog; anime ID 1 and movie ID 1 cannot overwrite each other.
-- `/watchlist` combines local anime/movie saves and signed-in AniList anime plans. Existing AniList plans remain managed through Profile; they are not silently overwritten by browser saves.
+- `/watchlist` combines local anime/movie/TV saves and signed-in AniList anime plans. Existing AniList plans remain managed through Profile; they are not silently overwritten by browser saves.
 - Local saves can be marked Planning, Watching, or Completed, and removed. Released planned titles are highlighted.
 - Release metadata is checked only for the visible page (12 titles), uses a lightweight AniList query, and can be refreshed with “Check releases again”.
 - Local saves are device/browser-specific, not a cloud account or background notification system. Storage permission/quota failures are shown to users, and changes synchronize between tabs.
@@ -29,6 +33,7 @@
 
 - Release states distinguish Coming soon, Officially released, Release unconfirmed, and Cancelled. Playback failures separately say Stream unavailable; a scheduled release does not guarantee a stream.
 - Existing unreleased-title guards remain active, including direct anime watch URLs and movie detail URLs.
+- TV episodes unlock only once their own air date has passed. The series player embeds `/embed/tv/{imdbId}/{season}/{episode}`.
 - The native anime player stores playback position per anime **and episode**, language, quality, subtitle preference, auto-next, volume, and mute state in this browser.
 - Resume skips the last 15 seconds of completed episodes. Progress is saved periodically, on pause, on page hide, and during source cleanup. Storage records are validated and bounded.
 - Subtitle preference selects the requested language when available, then falls back. “Off” disables selectable tracks; it cannot remove subtitles burned into the video.

@@ -54,6 +54,16 @@ globalThis.getComputedStyle = window.getComputedStyle.bind(window);
 for (const key of ["addEventListener", "removeEventListener", "dispatchEvent"])
   globalThis[key] = window[key].bind(window);
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has no observers; the home page fades sections in when they scroll into view.
+for (const name of ["IntersectionObserver", "ResizeObserver"])
+  globalThis[name] = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  };
 window.scrollTo = () => {};
 window.matchMedia = () => ({
   matches: false,
@@ -95,17 +105,21 @@ await build({
     import NavBar from './src/components/NavBar';
     import Wiki from './src/pages/wiki-detail';
     import Rankings from './src/pages/rankings';
+    import Tv from './src/pages/tv-detail';
+    import Home from './src/pages/home';
+    import Latest from './src/components/LatestReleases';
     import { RouterInner } from './src/App';
     function Filters() {
       const { filters, input, setInput, update } = useUrlFilters();
       return <><input aria-label="Filter probe" value={input} onChange={e => setInput(e.target.value)} /><button onClick={() => update({ genre: '' })}>Clear genre</button><output>{JSON.stringify(filters)}</output></>;
     }
     export function mount(name, props = {}, cached = []) {
-      const Component = { save: SaveTitleButton, watchlist: Watchlist, anime: Anime, movies: Movies, playback: MoviePlayback, player: MiruPlayer, filters: Filters, nav: NavBar, wiki: Wiki, rankings: Rankings, routes: RouterInner, watch: WatchPage }[name];
+      const Component = { save: SaveTitleButton, watchlist: Watchlist, anime: Anime, movies: Movies, playback: MoviePlayback, player: MiruPlayer, filters: Filters, nav: NavBar, wiki: Wiki, rankings: Rankings, routes: RouterInner, watch: WatchPage, tv: Tv, home: Home, latest: Latest }[name];
+      const route = { wiki: "/wiki/:id", watch: "/watch/:id", tv: "/tv/:id", movies: "/movies", home: "/" }[name] || "/anime";
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0, gcTime: Infinity, refetchOnWindowFocus: false } } });
       for (const [key, data] of cached) client.setQueryData(key, data);
       const root = createRoot(document.getElementById('root'));
-      root.render(<QueryClientProvider client={client}><AuthProvider><Router>{name === "routes" ? <Component /> : <Route path={name === "wiki" ? "/wiki/:id" : name === "watch" ? "/watch/:id" : "/anime"}><Component {...props} /></Route>}</Router></AuthProvider></QueryClientProvider>);
+      root.render(<QueryClientProvider client={client}><AuthProvider><Router>{name === "routes" ? <Component /> : <Route path={route}><Component {...props} /></Route>}</Router></AuthProvider></QueryClientProvider>);
       return { root, client };
     }
   `,
@@ -410,11 +424,60 @@ test("rankings use the current year/season and do not offer removed categories",
   assert.ok(!buttons.includes("Manhwa") && !buttons.includes("Novels"));
 });
 
+test("rankings show each anime once under its name, not its season", async () => {
+  history.replaceState({}, "", "/anime");
+  const entry = (id, title, format, relations = []) => ({
+    id,
+    format,
+    title: { english: title },
+    relations: { edges: relations },
+  });
+  const database = {
+    1: entry(1, "Gintama", "TV"),
+    2: entry(2, "Gintama Season 3", "TV", [
+      {
+        relationType: "PREQUEL",
+        node: { id: 1, type: "ANIME", title: { english: "Gintama" } },
+      },
+    ]),
+    3: entry(3, "Gintama: THE VERY FINAL", "MOVIE", [
+      {
+        relationType: "PREQUEL",
+        node: { id: 2, type: "ANIME", title: { english: "Gintama Season 3" } },
+      },
+    ]),
+    4: entry(4, "Frieren: Beyond Journey's End", "TV"),
+  };
+  globalThis.fetch = async (_, options) => {
+    const { variables } = JSON.parse(options.body);
+    if (variables.ids) {
+      return Response.json({
+        data: {
+          Page: {
+            media: variables.ids.map((id) => database[id]).filter(Boolean),
+          },
+        },
+      });
+    }
+    return Response.json({
+      data: { Page: { media: [database[2], database[3], database[4]] } },
+    });
+  };
+  await show("rankings");
+  await flush();
+  const titles = [...document.querySelectorAll('a[href^="/wiki/"] p')].map(
+    (node) => node.textContent,
+  );
+  assert.deepEqual(titles, ["Gintama", "Frieren: Beyond Journey's End"]);
+  assert.doesNotMatch(titles.join(" "), /Season|VERY FINAL/);
+});
+
 test("anime browse sends URL filters together and restores them in visible controls", async () => {
   history.replaceState(
     {},
     "",
-    "/anime?q=Example&genre=Isekai&year=2027&format=TV&status=NOT_YET_RELEASED",
+    "/anime?q=Example&genre=Isekai&year=2027&format=TV&status=NOT_YET_RELEASED" +
+      "&rating=80&episodes=standard&sort=SCORE_DESC",
   );
   let variables;
   globalThis.fetch = async (_, options) => {
@@ -426,11 +489,21 @@ test("anime browse sends URL filters together and restores them in visible contr
   assert.equal(variables.search, "Example");
   assert.equal(variables.tag, "Isekai");
   assert.equal(variables.status, "NOT_YET_RELEASED");
+  assert.equal(variables.minScore, 79);
+  assert.equal(variables.episodesMin, 12);
+  assert.equal(variables.episodesMax, 25);
   assert.equal(document.querySelector('input[type="search"]').value, "Example");
-  assert.equal(
-    document.querySelector('select[aria-label="Genre"]').value,
-    "Isekai",
-  );
+  for (const [label, value] of [
+    ["Genre", "Isekai"],
+    ["Minimum rating", "80"],
+    ["Episode count", "standard"],
+    ["Sort by", "SCORE_DESC"],
+  ])
+    assert.equal(
+      document.querySelector(`select[aria-label="${label}"]`).value,
+      value,
+      label,
+    );
   await change(
     document.querySelector('select[aria-label="Release year"]'),
     "2028",
@@ -438,6 +511,11 @@ test("anime browse sends URL filters together and restores them in visible contr
   await flush();
   assert.equal(new URLSearchParams(location.search).get("q"), "Example");
   assert.equal(variables.fromDate, 20279999);
+  await change(document.querySelector('select[aria-label="Season"]'), "SUMMER");
+  await flush();
+  assert.equal(variables.season, "SUMMER");
+  assert.equal(variables.seasonYear, 2028);
+  assert.equal(variables.fromDate, undefined);
 });
 
 test("search suggestions support keyboard focus and activation", async () => {
@@ -670,4 +748,274 @@ test("retrying Server 1 clears cached search errors before enabling the player a
   assert.ok(searches >= 3);
   assert.equal(document.querySelector("#watch-source").value, "mirudl");
   assert.match(document.body.textContent, /Select the matching title/);
+});
+
+test("movies page lists TV series alongside movies and offers every filter", async () => {
+  history.replaceState({}, "", "/movies");
+  const requested = [];
+  globalThis.fetch = async (raw) => {
+    const url = new URL(raw);
+    requested.push(url);
+    if (url.pathname === "/3/discover/tv")
+      return Response.json({
+        results: [
+          {
+            id: 7,
+            name: "The Mentalist",
+            first_air_date: "2008-09-23",
+            vote_average: 8.1,
+            genre_ids: [80],
+            popularity: 90,
+          },
+        ],
+        total_pages: 4,
+      });
+    return Response.json({
+      results: [
+        {
+          id: 3,
+          title: "A movie",
+          release_date: "2020-01-01",
+          vote_average: 7.4,
+          genre_ids: [28],
+          popularity: 50,
+        },
+      ],
+      total_pages: 2,
+    });
+  };
+  await show("movies");
+  await flush();
+  assert.deepEqual(
+    [...document.querySelectorAll("h2")].map((heading) => heading.textContent),
+    ["The Mentalist", "A movie"],
+  );
+  assert.ok(document.querySelector('a[href="/tv/7"]'));
+  assert.ok(document.querySelector('a[href="/movies/3"]'));
+  for (const label of [
+    "Format",
+    "Genre",
+    "Release year",
+    "Minimum rating",
+    "Release schedule",
+    "Sort by",
+  ])
+    assert.ok(document.querySelector(`select[aria-label="${label}"]`), label);
+  await change(document.querySelector('select[aria-label="Format"]'), "tv");
+  await flush();
+  assert.equal(new URLSearchParams(location.search).get("format"), "tv");
+  assert.equal(requested.at(-1).pathname, "/3/discover/tv");
+  await change(
+    document.querySelector('select[aria-label="Minimum rating"]'),
+    "8",
+  );
+  await flush();
+  assert.ok(
+    requested
+      .at(-1)
+      .searchParams.get("vote_average.gte")
+      .startsWith("8"),
+  );
+  await change(document.querySelector('select[aria-label="Genre"]'), "Crime");
+  await flush();
+  assert.equal(requested.at(-1).searchParams.get("with_genres"), "80");
+});
+
+test("searching a series title on the movies page returns the series", async () => {
+  history.replaceState({}, "", "/movies");
+  globalThis.fetch = async (raw) => {
+    const url = new URL(raw);
+    assert.equal(url.pathname, "/3/search/multi");
+    return Response.json({
+      results: [
+        {
+          id: 7,
+          media_type: "tv",
+          name: "The Mentalist",
+          first_air_date: "2008-09-23",
+          vote_average: 8.1,
+          genre_ids: [80],
+          popularity: 90,
+        },
+        { id: 8, media_type: "person", name: "Simon Baker" },
+      ],
+      total_pages: 1,
+    });
+  };
+  await show("movies");
+  await change(
+    document.querySelector('input[type="search"]'),
+    "the mentalist",
+  );
+  await flush(400);
+  await flush();
+  assert.ok(document.querySelector('a[href="/tv/7"]'));
+  await click(document.querySelector('a[href="/tv/7"]'));
+  assert.equal(location.pathname, "/tv/7");
+});
+
+test("TV detail page lists episodes and plays only the aired ones", async () => {
+  history.replaceState({}, "", "/tv/7");
+  globalThis.fetch = async (raw) => {
+    const url = new URL(raw);
+    if (url.pathname === "/3/tv/7/season/1")
+      return Response.json({
+        episodes: [
+          { episode_number: 1, name: "Pilot", air_date: "2008-09-23" },
+          { episode_number: 2, name: "Future", air_date: "2099-01-01" },
+        ],
+      });
+    assert.equal(url.pathname, "/3/tv/7");
+    return Response.json({
+      id: 7,
+      name: "The Mentalist",
+      first_air_date: "2008-09-23",
+      status: "Ended",
+      overview: "A crime drama.",
+      vote_average: 8.1,
+      genres: [{ id: 80, name: "Crime" }],
+      seasons: [
+        { season_number: 0, name: "Specials", episode_count: 2 },
+        {
+          season_number: 1,
+          name: "Season 1",
+          episode_count: 23,
+          air_date: "2008-09-23",
+        },
+      ],
+      external_ids: { imdb_id: "tt1196946" },
+    });
+  };
+  await show("tv");
+  await flush(80);
+  await flush();
+  assert.match(document.querySelector("h1").textContent, /The Mentalist/);
+  assert.equal(document.querySelector("iframe"), null);
+  const buttons = [...document.querySelectorAll("button")];
+  assert.ok(!buttons.some((button) => /Specials/.test(button.textContent)));
+  const aired = buttons.find((button) => /Pilot/.test(button.textContent));
+  const future = buttons.find((button) => /Future/.test(button.textContent));
+  assert.equal(future.disabled, true);
+  await click(aired);
+  await flush();
+  assert.equal(
+    document.querySelector("iframe").src,
+    "https://proxy.garageband.rocks/embed/tv/tt1196946/1/1",
+  );
+});
+
+test("genre and tag chips on an anime page open Browse with that filter", async () => {
+  history.replaceState({}, "", "/wiki/1");
+  await show("wiki", {}, [
+    [
+      ["wiki-detail", "1"],
+      {
+        id: 1,
+        title: { display: "Anime" },
+        description: "",
+        format: "TV",
+        status: "FINISHED",
+        genres: ["Action", "Fantasy"],
+        tags: [{ name: "Male Protagonist", rank: 85 }],
+        studios: [],
+        relations: [],
+        cover: "",
+        banner: "",
+        score: null,
+        popularity: 0,
+        favourites: 0,
+        year: 2020,
+        episodes: 12,
+        characters: [],
+      },
+    ],
+  ]);
+  await flush();
+  const links = [...document.querySelectorAll("a")].map((link) =>
+    link.getAttribute("href"),
+  );
+  assert.ok(links.includes("/anime?genre=Action"));
+  assert.ok(links.includes("/anime?genre=Fantasy"));
+  assert.ok(links.includes("/anime?tag=Male%20Protagonist"));
+});
+
+test("home shows the anime whose episode aired most recently", async () => {
+  globalThis.fetch = async (_, options) => {
+    const body = options?.body ? JSON.parse(options.body) : null;
+    if (body?.query?.includes("airingSchedules"))
+      return Response.json({
+        data: {
+          Page: {
+            airingSchedules: [
+              {
+                id: 1,
+                episode: 12,
+                airingAt: Math.floor(Date.now() / 1000) - 120,
+                media: {
+                  id: 21,
+                  isAdult: false,
+                  title: { english: "New Episode Anime" },
+                  coverImage: { large: "" },
+                  genres: [],
+                  status: "RELEASING",
+                  format: "TV",
+                  startDate: { year: 2026, month: 10, day: 1 },
+                },
+              },
+            ],
+          },
+        },
+      });
+    return Response.json({ data: { Page: { media: [] } }, results: [] });
+  };
+  await show("latest");
+  await flush();
+  assert.match(document.body.textContent, /Latest Releases/);
+  assert.match(document.body.textContent, /New Episode Anime/);
+  assert.match(document.body.textContent, /EP 12/);
+  assert.match(document.body.textContent, /2m ago/);
+  assert.ok(document.querySelector('a[href="/watch/21"]'));
+  await click(document.querySelector('a[href="/anime?status=RELEASING"]'));
+  assert.equal(location.pathname, "/anime");
+  assert.equal(
+    new URLSearchParams(location.search).get("status"),
+    "RELEASING",
+  );
+});
+
+test("the home page includes the latest releases row", async () => {
+  history.replaceState({}, "", "/");
+  globalThis.fetch = async (_, options) => {
+    const body = options?.body ? JSON.parse(options.body) : null;
+    if (body?.query?.includes("airingSchedules"))
+      return Response.json({
+        data: {
+          Page: {
+            airingSchedules: [
+              {
+                id: 1,
+                episode: 3,
+                airingAt: Math.floor(Date.now() / 1000) - 60,
+                media: {
+                  id: 33,
+                  isAdult: false,
+                  title: { english: "Home Row Anime" },
+                  coverImage: { large: "" },
+                  genres: [],
+                  status: "RELEASING",
+                  format: "TV",
+                  startDate: { year: 2026, month: 10, day: 1 },
+                },
+              },
+            ],
+          },
+        },
+      });
+    return Response.json({ data: { Page: { media: [] } }, results: [] });
+  };
+  await show("home");
+  await flush(80);
+  await flush();
+  assert.match(document.body.textContent, /Latest Releases/);
+  assert.match(document.body.textContent, /Home Row Anime/);
 });
