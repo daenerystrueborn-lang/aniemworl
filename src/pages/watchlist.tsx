@@ -5,10 +5,11 @@ import { useWatchlist } from "@/hooks/useWatchlist";
 import { useAuth } from "@/lib/auth-context";
 import { savedKey, type SavedTitle, type SavedStatus } from "@/lib/watchlist";
 import { fetchAnimeRelease } from "@/lib/anilist";
-import { fetchMovieDetails } from "@/lib/tmdb";
+import { fetchMovieDetails, fetchTvDetails } from "@/lib/tmdb";
 import {
   animeReleaseState,
   movieReleaseState,
+  tvReleaseState,
   formatReleaseDate,
 } from "@/lib/release";
 import AvailabilityBadge from "@/components/AvailabilityBadge";
@@ -25,11 +26,17 @@ function SavedCard({
   const { data, isError, isPending, refetch } = useQuery({
     queryKey: ["saved-release", item.kind, item.id],
     queryFn: async () => {
-      if (item.kind === "movie") {
-        const movie = await fetchMovieDetails(String(item.id));
+      if (item.kind === "movie" || item.kind === "tv") {
+        const title =
+          item.kind === "tv"
+            ? await fetchTvDetails(String(item.id))
+            : await fetchMovieDetails(String(item.id));
         return {
-          state: movieReleaseState(movie),
-          date: formatReleaseDate(movie.releaseDate),
+          state:
+            item.kind === "tv"
+              ? tvReleaseState(title)
+              : movieReleaseState(title),
+          date: formatReleaseDate(title.releaseDate),
         };
       }
       const anime = await fetchAnimeRelease(item.id);
@@ -55,7 +62,13 @@ function SavedCard({
       className={`rounded-xl border bg-card p-3 ${data?.state === "released" && item.status === "PLANNING" ? "border-green-500/50" : "border-border"}`}
     >
       <Link
-        href={item.kind === "movie" ? `/movies/${item.id}` : `/wiki/${item.id}`}
+        href={
+          item.kind === "movie"
+            ? `/movies/${item.id}`
+            : item.kind === "tv"
+              ? `/tv/${item.id}`
+              : `/wiki/${item.id}`
+        }
         className="flex gap-3"
       >
         {item.cover && (
@@ -71,7 +84,8 @@ function SavedCard({
             {item.title}
           </h2>
           <p className="text-xs text-muted-foreground capitalize mt-1">
-            {item.kind} · {remote ? "AniList plan" : "Saved on this browser"}
+            {item.kind === "tv" ? "TV show" : item.kind} ·{" "}
+            {remote ? "AniList plan" : "Saved on this browser"}
           </p>
           {data && (
             <div className="mt-2">
@@ -175,7 +189,7 @@ export default function WatchlistPage() {
     <div className="min-h-screen pt-24 pb-20 px-4 max-w-6xl mx-auto">
       <h1 className="text-3xl font-bold">Your Watchlist</h1>
       <p className="text-sm text-muted-foreground mt-2">
-        Anime and movies you plan to watch, together. Browser saves stay on this
+        Anime, movies and TV shows you plan to watch, together. Browser saves stay on this
         device; signed-in AniList anime plans also appear here. Release checks
         do not guarantee streams.
       </p>
@@ -200,6 +214,7 @@ export default function WatchlistPage() {
           <option value="all">All titles</option>
           <option value="anime">Anime</option>
           <option value="movie">Movies</option>
+          <option value="tv">TV shows</option>
         </select>
       </label>
       {combined.length ? (

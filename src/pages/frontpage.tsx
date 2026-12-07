@@ -3,7 +3,7 @@ import { Play, Shield, Zap, Globe, ArrowRight, Tv, Film, Star } from "lucide-rea
 
 const EXPLORE_LINKS = [
   { label: "Browse Anime", href: "/anime" },
-  { label: "Movies", href: "/movies" },
+  { label: "Movies & TV", href: "/movies" },
   { label: "Rankings", href: "/rankings" },
   { label: "Wiki", href: "/wiki" },
 ];
@@ -189,7 +189,7 @@ export default function FrontPage() {
             {[
               { label: "Browse Anime", href: "/anime" },
               { label: "Trending This Season", href: "/home" },
-              { label: "Latest Movies", href: "/movies" },
+              { label: "Movies & TV", href: "/movies" },
               { label: "Top Rankings", href: "/rankings" },
               { label: "Anime Wiki", href: "/wiki" },
             ].map((l) => (

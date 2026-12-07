@@ -321,6 +321,9 @@ export default function WikiDetailPage() {
   }
 
   const isRead = ["MANGA", "NOVEL", "ONE_SHOT", "MANHWA", "MANHUA"].includes(data.format);
+  // Genre and tag chips open Browse with that filter applied.
+  const browseHref = (name: string, key: "genre" | "tag") =>
+    `${isRead ? "/wiki?type=MANGA" : "/anime?"}${key}=${encodeURIComponent(name)}`;
   const mainChars = data.characters.filter((c) => c.role === "MAIN");
   const supportChars = data.characters.filter((c) => c.role === "SUPPORTING").slice(0, 6);
   const allChars = [...mainChars, ...supportChars];
@@ -421,7 +424,14 @@ export default function WikiDetailPage() {
 
             <div className="flex flex-wrap justify-center sm:justify-start gap-1.5">
               {data.genres.map((g) => (
-                <span key={g} className="text-xs px-2 py-0.5 rounded border border-border bg-muted text-muted-foreground">{g}</span>
+                <Link
+                  key={g}
+                  href={browseHref(g, "genre")}
+                  title={`Browse all ${isRead ? "manga" : "anime"} in ${g}`}
+                  className="text-xs px-2 py-0.5 rounded border border-border bg-muted text-muted-foreground hover:border-accent/40 hover:text-foreground transition-colors"
+                >
+                  {g}
+                </Link>
               ))}
             </div>
           </div>
@@ -508,10 +518,15 @@ export default function WikiDetailPage() {
             <h2 className="text-base font-bold text-foreground mb-3">Tags</h2>
             <div className="flex flex-wrap gap-2">
               {data.tags.map((tag) => (
-                <span key={tag.name} className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded border border-border bg-muted/50 text-muted-foreground">
+                <Link
+                  key={tag.name}
+                  href={browseHref(tag.name, "tag")}
+                  title={`Browse all ${isRead ? "manga" : "anime"} tagged ${tag.name}`}
+                  className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded border border-border bg-muted/50 text-muted-foreground hover:border-accent/40 hover:text-foreground transition-colors"
+                >
                   {tag.name}
                   <span className="text-accent text-[10px] font-bold">{tag.rank}%</span>
-                </span>
+                </Link>
               ))}
             </div>
           </section>

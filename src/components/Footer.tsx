@@ -16,7 +16,7 @@ export default function Footer() {
             {[
               { label: "Home", href: "/home" },
               { label: "Browse", href: "/anime" },
-              { label: "Movies", href: "/movies" },
+              { label: "Movies & TV", href: "/movies" },
               { label: "Rankings", href: "/rankings" },
               { label: "Wiki", href: "/wiki" },
             ].map((l) => (

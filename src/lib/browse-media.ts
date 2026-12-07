@@ -1,24 +1,25 @@
-import { searchAnime, fetchTrending } from "./anilist.ts";
+import { searchAnime } from "./anilist.ts";
 import type { BrowseFilters } from "./browse-filters.ts";
+
+export const BROWSE_PAGE_SIZE = 24;
+
 export async function browseMedia(filters: BrowseFilters) {
-  if (
-    filters.q.trim() ||
-    filters.genre ||
-    filters.year ||
-    filters.status ||
-    filters.format
-  ) {
-    return (
-      await searchAnime({
-        q: filters.q,
-        genre: filters.genre || null,
-        type: filters.type,
-        year: filters.year ? Number(filters.year) : null,
-        status: filters.status || null,
-        format: filters.format || null,
-        perPage: 24,
-      })
-    ).data;
-  }
-  return (await fetchTrending({ type: filters.type, perPage: 24 })).data;
+  const isManga = filters.type === "MANGA";
+  const result = await searchAnime({
+    q: filters.q,
+    type: filters.type,
+    genre: filters.genre || null,
+    tag: filters.tag || null,
+    year: filters.year ? Number(filters.year) : null,
+    // Seasons and episode counts only exist for anime.
+    season: isManga ? null : filters.season || null,
+    status: filters.status || null,
+    format: filters.format || null,
+    minScore: filters.rating ? Number(filters.rating) : null,
+    episodes: isManga ? null : filters.episodes || null,
+    sort: filters.sort || (filters.q.trim() ? null : "TRENDING_DESC"),
+    page: filters.page,
+    perPage: BROWSE_PAGE_SIZE,
+  });
+  return { items: result.data, hasNextPage: result.hasNextPage };
 }
