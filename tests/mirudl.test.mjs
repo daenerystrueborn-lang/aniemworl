@@ -17,6 +17,7 @@ test('episodes use provider episode IDs and session requests the selected langua
   const original = globalThis.fetch; t.after(() => { globalThis.fetch = original; });
   globalThis.fetch = async (raw) => {
     const url = new URL(raw);
+    assert.equal(url.origin, 'https://app-decompiling-production.up.railway.app');
     if (url.pathname === '/api/catalog/episodes') return json({ episodes: [{ id: '17900', number: 73, title: 'Episode 73', filler: false }] });
     assert.equal(url.pathname, '/api/mirudl/play');
     assert.equal(url.searchParams.get('episodeId'), '17900');
@@ -27,7 +28,7 @@ test('episodes use provider episode IDs and session requests the selected langua
   const episodes = await getMiruEpisodes('1000004132');
   assert.equal(episodes[0].id, '17900');
   const session = await getMiruSession(episodes[0].id, 'dub', '720p');
-  assert.equal(session.proxySelectedHlsUrl, 'https://app-decompiling.onrender.com/api/proxy/hls?token=720');
+  assert.equal(session.proxySelectedHlsUrl, 'https://app-decompiling-production.up.railway.app/api/proxy/hls?token=720');
   assert.equal(session.variants[0].label, '720p');
 });
 
@@ -44,5 +45,5 @@ test('retains valid subtitle files supplied by a playback session', async (t) =>
   globalThis.fetch = async () => json({ proxyHlsUrl: '/api/proxy/hls?token=master', downloadUrl: '/api/download?token=master', subtitles: [{ lang: 'en', label: 'English', proxyUrl: '/api/proxy/subtitle?token=sub', default: true }] });
   const result = await getMiruSession('1', 'sub', 'auto');
   assert.equal(result.subtitles[0].lang, 'en');
-  assert.equal(result.subtitles[0].url, 'https://app-decompiling.onrender.com/api/proxy/subtitle?token=sub');
+  assert.equal(result.subtitles[0].url, 'https://app-decompiling-production.up.railway.app/api/proxy/subtitle?token=sub');
 });

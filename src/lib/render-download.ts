@@ -1,6 +1,6 @@
 import { subtitleFiles, type SubtitleFile } from "./subtitles.ts";
-/** Resolve the selected AniList/MAL episode through the Render AniFam service. */
-const STREAM_API_URL = (import.meta.env?.VITE_STREAM_API_URL || "https://app-decompiling.onrender.com").replace(/\/+$/, "");
+/** Resolve the selected AniList/MAL episode through the streaming backend’s AniFam service. */
+const STREAM_API_URL = (import.meta.env?.VITE_STREAM_API_URL || "https://app-decompiling-production.up.railway.app").replace(/\/+$/, "");
 
 type Track = "sub" | "dub";
 type JsonObject = Record<string, unknown>;

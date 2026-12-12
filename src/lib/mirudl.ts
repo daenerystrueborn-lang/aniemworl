@@ -1,5 +1,5 @@
 import { subtitleFiles, type SubtitleFile } from "./subtitles.ts";
-const BASE = (import.meta.env?.VITE_STREAM_API_URL || "https://app-decompiling.onrender.com").replace(/\/+$/, "");
+const BASE = (import.meta.env?.VITE_STREAM_API_URL || "https://app-decompiling-production.up.railway.app").replace(/\/+$/, "");
 export interface MiruTitle { id: string; title: string }
 export interface MiruEpisode { id: string; number: number; title: string; filler: boolean }
 export interface MiruSession { proxyHlsUrl: string; proxySelectedHlsUrl: string; downloadUrl: string; variants: { label: string; height?: number }[]; selectedQuality: string; subtitles: SubtitleFile[] }
