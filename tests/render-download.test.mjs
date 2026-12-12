@@ -78,3 +78,11 @@ test('returns subtitle files from the same verified playback source', async (t) 
   assert.equal(playback.subtitles.length, 1);
   assert.equal(playback.subtitles[0].url, 'https://app-decompiling-production.up.railway.app/api/proxy/subtitle?token=subtitle');
 });
+
+test('backup playback URLs must be HTTPS embeds or signed same-origin HLS', async () => {
+  const { validatedAniFamUrl } = await import('../src/lib/render-download.ts');
+  assert.equal(validatedAniFamUrl('/api/proxy/hls?token=x', 'hls'), 'https://app-decompiling-production.up.railway.app/api/proxy/hls?token=x');
+  assert.equal(validatedAniFamUrl('https://player.example/embed', 'iframe'), 'https://player.example/embed');
+  assert.throws(() => validatedAniFamUrl('javascript:alert(1)', 'iframe'));
+  assert.throws(() => validatedAniFamUrl('https://other.example/api/proxy/hls', 'hls'));
+});

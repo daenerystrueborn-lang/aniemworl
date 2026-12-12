@@ -1019,3 +1019,33 @@ test("the home page includes the latest releases row", async () => {
   assert.match(document.body.textContent, /Latest Releases/);
   assert.match(document.body.textContent, /Home Row Anime/);
 });
+
+test("Server 1 failure tries verified AniFam backups and allows switching web players", async () => {
+  history.replaceState({}, "", "/watch/10");
+  const detail = { id: 10, malId: 80, title: { english: "Example", display: "Example" }, status: "FINISHED", format: "TV", episodes: 1, genres: [], studios: [], relations: [], description: "", cover: "", banner: "", startDate: null };
+  const requests = [];
+  globalThis.fetch = async (raw, opts = {}) => {
+    const url = new URL(raw, "https://site.test");
+    if (url.pathname === "/api/catalog/search") return Response.json({ items: [{ id: "100", title: "Example" }] });
+    if (url.pathname === "/api/catalog/episodes") return Response.json({ error: "offline" }, { status: 503 });
+    if (url.hostname === "api.jikan.moe") return Response.json({ data: [], pagination: { last_visible_page: 1 } });
+    if (url.pathname === "/api/anifam/search") return Response.json({ data: [{ id: 4, title: "Example" }] });
+    if (url.pathname === "/api/anifam/anime/4") return Response.json({ anilist_id: 10 });
+    if (url.pathname === "/api/anifam/episodes/4") return Response.json({ data: [{ id: 20, number: 1, has_sub: true }] });
+    if (url.pathname === "/api/anifam/play") {
+      const body = JSON.parse(opts.body); requests.push(body);
+      const servers = [{ index: 0, label: "AniFam" }, { index: 1, label: "Backup Server 1", isWebOnly: true }, { index: 2, label: "Backup Server 2", isWebOnly: true }];
+      if (body.serverIndex === undefined) return Response.json({ status: "failed", sourceIndex: 0, servers });
+      return Response.json({ status: "ready", mode: "iframe", sourceIndex: body.serverIndex, servers, embedUrl: `https://player.example/${body.serverIndex}` });
+    }
+    throw new Error(`Unexpected request: ${raw}`);
+  };
+  await show("watch", {}, [[["wiki-detail", "10"], detail], [["anime-seasons", "10"], []]]);
+  await flush(150); await flush(100);
+  assert.equal(document.querySelector("#watch-source").value, "anifam");
+  assert.equal(document.querySelector('iframe[title^="AniFam backup"]').src, "https://player.example/1");
+  assert.equal(requests[1].serverIndex, 1);
+  await click([...document.querySelectorAll("button")].find((button) => button.textContent === "Backup Server 2 [Web]"));
+  await flush(100);
+  assert.equal(document.querySelector('iframe[title^="AniFam backup"]').src, "https://player.example/2");
+});
