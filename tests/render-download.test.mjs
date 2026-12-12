@@ -10,6 +10,7 @@ test('matches anime by external IDs and resolves the selected episode', async (t
   t.after(() => { globalThis.fetch = original; });
   globalThis.fetch = async (raw, opts = {}) => {
     const url = new URL(raw);
+    assert.equal(url.origin, 'https://app-decompiling-production.up.railway.app');
     if (url.pathname === '/api/anifam/search') return json({ data: [{ id: 3, title: 'Other' }, { id: 4, title: 'Example' }] });
     if (url.pathname === '/api/anifam/anime/4') return json({ mal_id: 80 });
     if (url.pathname === '/api/anifam/episodes/4') return json({ data: [{ id: 20, number: 2, has_sub: true }] });
@@ -19,7 +20,7 @@ test('matches anime by external IDs and resolves the selected episode', async (t
     }
     throw new Error(`Unexpected endpoint: ${url}`);
   };
-  assert.equal(await resolveRenderStream(options()), 'https://app-decompiling.onrender.com/api/proxy/hls?token=test');
+  assert.equal(await resolveRenderStream(options()), 'https://app-decompiling-production.up.railway.app/api/proxy/hls?token=test');
 });
 
 test('refuses a title match with the wrong external ID', async (t) => {
@@ -73,7 +74,7 @@ test('returns subtitle files from the same verified playback source', async (t) 
     ] });
   };
   const playback = await resolveRenderPlayback(options());
-  assert.equal(playback.url, 'https://app-decompiling.onrender.com/api/proxy/hls?token=stream');
+  assert.equal(playback.url, 'https://app-decompiling-production.up.railway.app/api/proxy/hls?token=stream');
   assert.equal(playback.subtitles.length, 1);
-  assert.equal(playback.subtitles[0].url, 'https://app-decompiling.onrender.com/api/proxy/subtitle?token=subtitle');
+  assert.equal(playback.subtitles[0].url, 'https://app-decompiling-production.up.railway.app/api/proxy/subtitle?token=subtitle');
 });
