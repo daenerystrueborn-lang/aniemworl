@@ -11,7 +11,7 @@ export default function AniFamFallback({ animeId, malId, titles, episodeNumber, 
   const [servers, setServers] = useState<Server[]>([]);
   const [selected, setSelected] = useState<number | undefined>();
   const [embed, setEmbed] = useState("");
-  const [message, setMessage] = useState("Finding an AniFam backup…");
+  const [message, setMessage] = useState("Finding an alternate source…");
   const [choice, setChoice] = useState<number | undefined>();
   const [retry, setRetry] = useState(0);
   const tried = useRef(new Set<number>());
@@ -29,12 +29,12 @@ export default function AniFamFallback({ animeId, malId, titles, episodeNumber, 
       if (timer) clearTimeout(timer);
       hls?.destroy();
       const candidate = available.find((server) => !tried.current.has(server.index));
-      if (candidate) { setMessage("Trying another backup…"); setChoice(candidate.index); }
+      if (candidate) { setMessage("Trying another source…"); setChoice(candidate.index); }
       else failure.current();
     };
     const onError = () => next(currentServers);
     let currentServers: Server[] = [];
-    setEmbed(""); setMessage("Finding an AniFam backup…");
+    setEmbed(""); setMessage("Finding an alternate source…");
     // Bound lookup and startup, including unresponsive upstream services.
     timer = setTimeout(() => next(currentServers), 30000);
     const run = async () => {
@@ -74,12 +74,12 @@ export default function AniFamFallback({ animeId, malId, titles, episodeNumber, 
 
   function select(index: number) { tried.current = new Set(); if (choice === index) setRetry(value => value + 1); else setChoice(index); }
   return <div className="space-y-2">
-    <p role="status" className="text-xs text-muted-foreground">{message || "Using AniFam backup."}</p>
+    <p role="status" className="text-xs text-muted-foreground">{message || "Using an alternate source."}</p>
     <div className="relative aspect-video rounded-xl overflow-hidden bg-black border border-border">
       <video ref={video} controls playsInline className="w-full h-full" hidden={!!embed} />
-      {embed && <iframe src={embed} title={`AniFam backup, episode ${episodeNumber}`} className="w-full h-full" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="origin" />}
+      {embed && <iframe src={embed} title={`Alternate player, episode ${episodeNumber}`} className="w-full h-full" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="origin" />}
     </div>
-    {servers.length > 0 && <div className="flex flex-wrap gap-2" aria-label="AniFam servers">{servers.map((server) => <button key={server.index} type="button" onClick={() => select(server.index)} aria-pressed={selected === server.index} className="rounded border border-border px-3 py-2 text-xs">{server.label}{server.isWebOnly ? " [Web]" : ""}</button>)}</div>}
-    {embed && <p className="text-xs text-muted-foreground">Web players cannot report playback errors to this site. If this one does not work, choose another backup above.</p>}
+    {servers.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Available sources">{servers.map((server, index) => <button key={server.index} type="button" onClick={() => select(server.index)} aria-pressed={selected === server.index} className="rounded border border-border px-3 py-2 text-xs">Source {index + 1}{server.isWebOnly ? " [Web]" : ""}</button>)}</div>}
+    {embed && <p className="text-xs text-muted-foreground">Web players cannot report playback errors to this site. If this one does not work, choose another source above.</p>}
   </div>;
 }

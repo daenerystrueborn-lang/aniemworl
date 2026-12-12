@@ -1043,9 +1043,10 @@ test("Server 1 failure tries verified AniFam backups and allows switching web pl
   await show("watch", {}, [[["wiki-detail", "10"], detail], [["anime-seasons", "10"], []]]);
   await flush(150); await flush(100);
   assert.equal(document.querySelector("#watch-source").value, "anifam");
-  assert.equal(document.querySelector('iframe[title^="AniFam backup"]').src, "https://player.example/1");
+  assert.doesNotMatch(document.body.textContent, /AniFam/i);
+  assert.equal(document.querySelector('iframe[title^="Alternate player"]').src, "https://player.example/1");
   assert.equal(requests[1].serverIndex, 1);
-  await click([...document.querySelectorAll("button")].find((button) => button.textContent === "Backup Server 2 [Web]"));
+  await click([...document.querySelectorAll("button")].find((button) => button.textContent === "Source 3 [Web]"));
   await flush(100);
-  assert.equal(document.querySelector('iframe[title^="AniFam backup"]').src, "https://player.example/2");
+  assert.equal(document.querySelector('iframe[title^="Alternate player"]').src, "https://player.example/2");
 });
