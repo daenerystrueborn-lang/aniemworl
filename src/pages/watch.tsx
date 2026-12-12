@@ -393,7 +393,7 @@ export default function WatchPage() {
 
   const failover = useCallback((message: string) => {
     if (playerMode !== "mirudl") return;
-    setFailoverMessage(`${message} Trying AniFam backups.`);
+    setFailoverMessage(`${message} Trying alternate sources.`);
     setPlayerMode("anifam");
   }, [playerMode]);
 
@@ -526,7 +526,7 @@ export default function WatchPage() {
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <label htmlFor="watch-source" className="text-muted-foreground">Server</label>
               <select id="watch-source" value={playerMode} onChange={(e) => changeServer(e.target.value as "mirudl" | "anifam" | "original")} className="bg-card border border-border rounded-lg px-3 py-2 text-foreground">
-                <option value="mirudl">Server 1</option><option value="anifam">AniFam backups</option><option value="original">Server 2</option>
+                <option value="mirudl">Server 1</option><option value="anifam">Server 1 (alternate)</option><option value="original">Server 2</option>
               </select>
             </div>
             {failoverMessage && <p role="status" className="text-xs text-muted-foreground">{failoverMessage} <button onClick={() => changeServer("mirudl")} className="text-accent underline">Retry Server 1</button></p>}
@@ -553,7 +553,7 @@ export default function WatchPage() {
               </>
             ) : (
               <>
-                {playerMode === "anifam" ? <><div className="flex items-center gap-2 text-xs"><label htmlFor="anifam-track">Language</label><select id="anifam-track" value={track} onChange={(e) => setTrack(e.target.value as "sub" | "dub")} className="bg-card border border-border rounded-lg px-3 py-2"><option value="sub">Sub</option><option value="dub">Dub</option></select></div><AniFamFallback key={`${id}-${currentEp}-${track}`} animeId={id} malId={anime.malId} titles={titles} episodeNumber={currentEp} track={track} onFailure={() => { setFailoverMessage("AniFam backups could not be loaded. Switched to Server 2."); setPlayerMode("original"); }} /></> : <IFramePlayer anilistId={id} episodeNumber={currentEp} track={track} onTrackChange={setTrack} />}
+                {playerMode === "anifam" ? <><div className="flex items-center gap-2 text-xs"><label htmlFor="anifam-track">Language</label><select id="anifam-track" value={track} onChange={(e) => setTrack(e.target.value as "sub" | "dub")} className="bg-card border border-border rounded-lg px-3 py-2"><option value="sub">Sub</option><option value="dub">Dub</option></select></div><AniFamFallback key={`${id}-${currentEp}-${track}`} animeId={id} malId={anime.malId} titles={titles} episodeNumber={currentEp} track={track} onFailure={() => { setFailoverMessage("Alternate sources could not be loaded. Switched to Server 2."); setPlayerMode("original"); }} /></> : <IFramePlayer anilistId={id} episodeNumber={currentEp} track={track} onTrackChange={setTrack} />}
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <button type="button" onClick={handlePrev} disabled={!hasPrev} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Previous</button>
                   <button type="button" onClick={handleNext} disabled={!hasNext} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Next</button>
