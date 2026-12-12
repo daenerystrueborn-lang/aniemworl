@@ -25,14 +25,16 @@ async function request(path: string, signal: AbortSignal, body?: JsonObject): Pr
 }
 
 /** IDs are verified against AniList or MAL, never inferred from a similar title. */
-export async function resolveRenderPlayback(options: {
+export interface AniFamOptions {
   animeId: string;
   malId: number | null;
   titles: string[];
   episodeNumber: number;
   track: Track;
   signal: AbortSignal;
-}): Promise<{ url: string; subtitles: SubtitleFile[] }> {
+}
+
+export async function findAniFamEpisode(options: AniFamOptions): Promise<number> {
   const { animeId, malId, episodeNumber, track, signal } = options;
   const queries = [...new Set(options.titles.map((name) => name.trim()).filter(Boolean))];
   if (!queries.length) throw new Error("No title is available to find this anime.");
@@ -76,7 +78,16 @@ export async function resolveRenderPlayback(options: {
   if ((track === "sub" && episode.has_sub === false) || (track === "dub" && episode.has_dub === false)) {
     throw new Error(`Episode ${episodeNumber} is not available in ${track.toUpperCase()} on the download server.`);
   }
-  const playback = await request("/api/anifam/play", signal, { episodeId: episode.id, track });
+  return episode.id;
+}
+
+export async function requestAniFamPlayback(episodeId: number, track: Track, signal: AbortSignal, serverIndex?: number): Promise<JsonObject> {
+  return request("/api/anifam/play", signal, { episodeId, track, ...(serverIndex === undefined ? {} : { serverIndex }) });
+}
+
+export async function resolveRenderPlayback(options: AniFamOptions): Promise<{ url: string; subtitles: SubtitleFile[] }> {
+  const episodeId = await findAniFamEpisode(options);
+  const playback = await requestAniFamPlayback(episodeId, options.track, options.signal);
   if (playback.status !== "ready") throw new Error("This episode is not available for download from the server.");
   if (playback.mode === "iframe" || typeof playback.proxyHlsUrl !== "string") throw new Error("This source only provides an embedded player and cannot be downloaded.");
   const base = new URL(STREAM_API_URL);
@@ -87,4 +98,13 @@ export async function resolveRenderPlayback(options: {
 
 export async function resolveRenderStream(options: Parameters<typeof resolveRenderPlayback>[0]): Promise<string> {
   return (await resolveRenderPlayback(options)).url;
+}
+
+/** Only backend-proxied HLS or HTTPS embeds may be rendered. */
+export function validatedAniFamUrl(value: unknown, kind: "hls" | "iframe"): string {
+  if (typeof value !== "string") throw new Error("Missing playback URL.");
+  const base = new URL(STREAM_API_URL);
+  const url = new URL(value, `${base.origin}/`);
+  if (kind === "hls" ? url.origin !== base.origin || url.pathname !== "/api/proxy/hls" : url.protocol !== "https:" || !!url.username || !!url.password) throw new Error("Invalid playback URL.");
+  return url.href;
 }
