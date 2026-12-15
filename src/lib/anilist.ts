@@ -60,6 +60,7 @@ export async function searchAnimeTitles(search: string): Promise<TitleCandidate[
 
 const MEDIA_FIELDS = `
   id
+  isAdult
   title { romaji english native }
   coverImage { large extraLarge }
   bannerImage
@@ -77,6 +78,7 @@ const MEDIA_FIELDS = `
 
 export interface AnimeMedia {
   id: number;
+  isAdult: boolean;
   title: string;
   cover: string;
   banner: string;
@@ -95,6 +97,7 @@ export interface AnimeMedia {
 function mapMedia(m: Record<string, any>): AnimeMedia {
   return {
     id: m.id,
+    isAdult: m.isAdult === true,
     title: m.title?.english || m.title?.romaji || m.title?.native || "Unknown",
     cover: m.coverImage?.extraLarge || m.coverImage?.large || "",
     banner: m.bannerImage || "",
@@ -344,7 +347,8 @@ export async function searchAnime(opts: {
   // Text searches can include adult titles. Otherwise keep general browsing
   // safe, except when the user explicitly selects the Hentai/Adult category.
   const adultCategory = [genre, tag].some((category) => category?.toLocaleLowerCase() === "hentai");
-  if (!search) filters.push(adultCategory ? "isAdult: true" : "isAdult: false");
+  if (adultCategory) filters.push("isAdult: true");
+  else if (!search) filters.push("isAdult: false");
   const variables: Record<string, unknown> = { type, page, perPage };
   if (search) {
     varDefs.push("$search: String");
@@ -424,7 +428,6 @@ export async function fetchRecentEpisodes(
         airingSchedules(airingAt_greater: $start, airingAt_lesser: $end, sort: TIME_DESC) {
           id airingAt episode
           media {
-            isAdult
             ${MEDIA_FIELDS}
           }
         }
@@ -477,6 +480,7 @@ export async function fetchAnimeDetails(id: number) {
       Media(id: $id) {
         id
         idMal
+        isAdult
         title { romaji english native }
         coverImage { large extraLarge }
         bannerImage
@@ -524,6 +528,7 @@ export async function fetchAnimeDetails(id: number) {
 
   return {
     id: m.id,
+    isAdult: m.isAdult === true,
     malId: m.idMal ?? null,
     title: {
       english: m.title?.english || null,

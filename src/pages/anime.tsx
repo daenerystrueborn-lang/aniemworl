@@ -7,9 +7,12 @@ import { canPlayAnime, animeReleaseState } from "@/lib/release";
 import BrowseFilters from "@/components/BrowseFilters";
 import AvailabilityBadge from "@/components/AvailabilityBadge";
 import SaveTitleButton from "@/components/SaveTitleButton";
+import AdultContentGate, { useAdultAccess } from "@/components/AdultContentGate";
+import { isAdultTitle } from "@/lib/adult-content";
 
 export default function AnimePage() {
   const { filters, input, setInput, update } = useUrlFilters();
+  const { allowed: hasAdultAccess, confirm: confirmAdultAccess } = useAdultAccess();
   const effective = {
     ...filters,
     type: "ANIME" as const,
@@ -17,6 +20,9 @@ export default function AnimePage() {
       ? ""
       : filters.format,
   };
+  const requiresAdultCategoryAccess = [effective.genre, effective.tag].some(
+    (category) => category.toLocaleLowerCase() === "hentai",
+  );
   const {
     data,
     isLoading,
@@ -26,8 +32,11 @@ export default function AnimePage() {
     queryKey: ["anime-browse", effective],
     queryFn: () => browseMedia(effective),
     staleTime: 5 * 60 * 1000,
+    enabled: !requiresAdultCategoryAccess || hasAdultAccess,
   });
   const items = data?.items ?? [];
+  const adultResults = items.some(isAdultTitle);
+  const visibleItems = hasAdultAccess ? items : items.filter((item) => !isAdultTitle(item));
   const goToPage = (page: number) => {
     update({ page: page <= 1 ? "" : String(page) });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -81,7 +90,14 @@ export default function AnimePage() {
           </button>
         </div>
         <BrowseFilters filters={effective} update={update} />
-        {isLoading ? (
+        {requiresAdultCategoryAccess && !hasAdultAccess ? (
+          <AdultContentGate onConfirm={confirmAdultAccess} backHref="/home" />
+        ) : (
+          <>
+            {adultResults && !hasAdultAccess && (
+              <AdultContentGate onConfirm={confirmAdultAccess} backHref="/anime" />
+            )}
+            {isLoading ? (
           <div
             role="status"
             className="py-20 flex justify-center gap-2 text-muted-foreground"
@@ -99,17 +115,19 @@ export default function AnimePage() {
               Try again
             </button>
           </div>
-        ) : !items.length ? (
+        ) : !visibleItems.length ? (
           <p className="py-12 text-muted-foreground">
-            No anime match these filters. Try clearing a filter.
+            {adultResults && !hasAdultAccess
+              ? "Adult results are hidden until you confirm that you are 18 or older."
+              : "No anime match these filters. Try clearing a filter."}
           </p>
         ) : (
           <>
             <p role="status" className="text-xs text-muted-foreground mb-4">
-              {items.length} titles shown
+              {visibleItems.length} titles shown
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-              {items.map((item) => (
+              {visibleItems.map((item) => (
                 <article
                   key={item.id}
                   className="rounded-xl border border-border bg-card overflow-hidden"
@@ -183,6 +201,8 @@ export default function AnimePage() {
                 Next
               </button>
             </div>
+          </>
+            )}
           </>
         )}
       </div>

@@ -5,17 +5,26 @@ import BrowseFilters from "@/components/BrowseFilters";
 import { browseMedia } from "@/lib/browse-media";
 import { Search, Star, Loader2, TrendingUp } from "lucide-react";
 import CharacterStrip from "../components/CharacterStrip";
+import AdultContentGate, { useAdultAccess } from "@/components/AdultContentGate";
+import { isAdultTitle } from "@/lib/adult-content";
 
 const TYPES = ["Anime", "Manga"] as const;
 
 export default function WikiPage() {
   const { filters, input: search, setInput: handleInput, update } = useUrlFilters();
+  const { allowed: hasAdultAccess, confirm: confirmAdultAccess } = useAdultAccess();
+  const requiresAdultCategoryAccess = [filters.genre, filters.tag].some(
+    (value) => value.toLocaleLowerCase() === "hentai",
+  );
   const debouncedSearch = filters.q;
   const category = filters.genre || filters.tag;
   const mediaType = filters.type === "MANGA" ? "Manga" : "Anime";
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["wiki-search", filters], queryFn: () => browseMedia(filters), staleTime: 2 * 60 * 1000,
+    enabled: !requiresAdultCategoryAccess || hasAdultAccess,
   });
+  const adultResults = data?.items.some(isAdultTitle) ?? false;
+  const visibleItems = hasAdultAccess ? data?.items ?? [] : (data?.items ?? []).filter((item) => !isAdultTitle(item));
 
   const showing = debouncedSearch ? `Results for "${debouncedSearch}"` : category ? `${category} ${mediaType}` : `Trending ${mediaType}`;
 
@@ -64,7 +73,14 @@ export default function WikiPage() {
           <h2 className="text-sm font-semibold text-foreground">{showing}</h2>
         </div>
 
-        {isLoading ? (
+        {requiresAdultCategoryAccess && !hasAdultAccess ? (
+          <AdultContentGate onConfirm={confirmAdultAccess} backHref="/wiki" />
+        ) : (
+          <>
+            {adultResults && !hasAdultAccess && (
+              <AdultContentGate onConfirm={confirmAdultAccess} backHref="/wiki" />
+            )}
+            {isLoading ? (
           <div className="flex items-center justify-center h-48">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
@@ -73,11 +89,15 @@ export default function WikiPage() {
             <p>Could not load titles. Please try again.</p>
             <button onClick={() => void refetch()} className="mt-3 text-accent hover:underline">Try again</button>
           </div>
-        ) : !data?.items.length ? (
-          <div className="text-center text-muted-foreground py-16 text-sm">No results found.</div>
+        ) : !visibleItems.length ? (
+          <div className="text-center text-muted-foreground py-16 text-sm">
+            {adultResults && !hasAdultAccess
+              ? "Adult results are hidden until you confirm that you are 18 or older."
+              : "No results found."}
+          </div>
         ) : (
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
-            {data.items.map((item) => (
+            {visibleItems.map((item) => (
               <Link key={item.id} href={`/wiki/${item.id}`} className="group cursor-pointer">
                 <div className="aspect-[2/3] rounded-lg overflow-hidden border border-border bg-muted mb-1.5 relative">
                   {item.cover ? (
@@ -105,6 +125,8 @@ export default function WikiPage() {
               </Link>
             ))}
           </div>
+            )}
+          </>
         )}
       </div>
     </div>
