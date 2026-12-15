@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { ChevronDown, ChevronRight, Loader2, Sparkles, Star } from "lucide-react";
 import { fetchAnimeDetails, searchAnime, type AnimeMedia } from "@/lib/anilist";
 import { canPlayAnime } from "@/lib/release";
+import { filterAndRankRecommendations, recommendationGenres } from "@/lib/recommendations";
 
 const HISTORY_KEY = "watch-history";
 const HISTORY_EVENT = "animeastral-watch-history-change";
@@ -33,22 +34,18 @@ async function getRecommendations(id: string, historyGenres?: string[]): Promise
     const details = await fetchAnimeDetails(Number(id));
     genres = (details.genres || []).filter((genre: unknown): genre is string => typeof genre === "string");
   }
-  genres = [...new Set(genres)].slice(0, 2);
+  genres = recommendationGenres(genres);
   if (!genres.length) return { genres: [], items: [] };
 
   const results = await Promise.all(genres.map((genre) =>
-    searchAnime({ type: "ANIME", genre, sort: "TRENDING_DESC", page: 1, perPage: 16 }),
+    searchAnime({ type: "ANIME", genre, sort: "TRENDING_DESC", page: 1, perPage: 24 }),
   ));
-  const watchedIds = new Set(Object.keys(readHistory()).map(Number));
-  const byId = new Map<number, { item: AnimeMedia; matches: number }>;
-  results.forEach((result) => result.data.forEach((item) => {
-    if (item.id === Number(id) || watchedIds.has(item.id)) return;
-    const previous = byId.get(item.id);
-    byId.set(item.id, { item, matches: (previous?.matches || 0) + 1 });
-  }));
-  const items = [...byId.values()]
-    .sort((a, b) => b.matches - a.matches || (b.item.score || 0) - (a.item.score || 0))
-    .map(({ item }) => item);
+  const watchedIds = Object.keys(readHistory()).map(Number);
+  const items = filterAndRankRecommendations(
+    results.map((result) => result.data),
+    genres,
+    [...watchedIds, Number(id)],
+  );
   return { genres, items };
 }
 
@@ -77,7 +74,7 @@ function RecommendationRow({ id, entry }: { id: string; entry: HistoryEntry }) {
   const [expanded, setExpanded] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["because-you-watched", id, entry.genres],
+    queryKey: ["because-you-watched-v2", id, entry.genres],
     queryFn: () => getRecommendations(id, entry.genres),
     staleTime: 30 * 60 * 1000,
     retry: 1,
