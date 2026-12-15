@@ -322,6 +322,7 @@ export async function searchAnime(opts: {
   minScore?: number | null;
   episodes?: string | null;
   sort?: string | null;
+  adultOnly?: boolean;
 } = {}): Promise<{ data: AnimeMedia[]; hasNextPage: boolean }> {
   const search = (opts.q || "").trim();
   const type = opts.type === "MANGA" ? "MANGA" : "ANIME";
@@ -343,10 +344,13 @@ export async function searchAnime(opts: {
         ? "SEARCH_MATCH"
         : "POPULARITY_DESC";
 
-  const includeAdult = type === "ANIME" && genre?.toLocaleLowerCase() === "hentai";
+  const isHentaiFilter = type === "ANIME" && genre?.toLocaleLowerCase() === "hentai";
+  const isAdultFilter = opts.adultOnly ?? (isHentaiFilter ? true : !search || !!genre ? false : undefined);
   const varDefs = ["$type: MediaType", "$page: Int", "$perPage: Int"];
-  // Adult titles are available only through the explicit Hentai genre filter.
-  const filters = ["type: $type", `sort: ${sort}`, `isAdult: ${includeAdult}`];
+  // General text searches can explicitly request either safety partition so
+  // the UI can include and blur adult matches without hiding ordinary titles.
+  const filters = ["type: $type", `sort: ${sort}`];
+  if (isAdultFilter !== undefined) filters.push(`isAdult: ${isAdultFilter}`);
   const variables: Record<string, unknown> = { type, page, perPage };
   if (search) {
     varDefs.push("$search: String");

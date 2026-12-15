@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [user, setUser] = useState<AniListUser | null>(null);
   const [watchlist, setWatchlist] = useState<WatchlistEntry[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(() => !!getStoredToken());
   const [customPfp, setCustomPfpState] = useState<string | null>(() => getCustomPfp());
   const [adultContentUnlocked, setAdultContentUnlocked] = useState(false);
 

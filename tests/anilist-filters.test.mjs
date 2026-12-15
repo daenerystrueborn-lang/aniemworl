@@ -54,13 +54,30 @@ test('Hentai category browsing queries adult media so the age gate can blur resu
   await searchAnime({ genre: 'Hentai', type: 'ANIME' });
 });
 
-test('adult titles stay excluded from text searches too', async t => {
+test('general text searches include adult matches for the UI to age-gate', async t => {
   mockAniList(t, ({ query, variables }) => {
     assert.match(query, /search: \$search/);
-    assert.match(query, /isAdult: false/);
+    assert.doesNotMatch(query, /isAdult: (?:true|false)/);
     assert.equal(variables.search, 'sample');
   });
   await searchAnime({ q: 'sample', type: 'ANIME' });
+});
+
+test('explicit adult-only text search can find adult anime such as Overflow', async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async (_url, options) => {
+    const { query, variables } = JSON.parse(options.body);
+    assert.ok(query.includes("search: $search"));
+    assert.match(query, /isAdult: true/);
+    assert.equal(variables.search, 'Overflow');
+    return Response.json({ data: { Page: { media: [{
+      id: 99, isAdult: true, title: { english: 'Overflow' }, genres: ['Hentai'],
+    }] } } });
+  };
+  const result = await searchAnime({ q: 'Overflow', type: 'ANIME', adultOnly: true, perPage: 4 });
+  assert.equal(result.data[0].isAdult, true);
+  assert.equal(result.data[0].title, 'Overflow');
 });
 
 test('search results expose the adult classification for filtering', async t => {
@@ -91,11 +108,11 @@ test('recommendation fallback fetches only the watched anime genre fields', asyn
   assert.deepEqual(await fetchAnimeGenres(123), ['Comedy', 'Hentai']);
 });
 
-test('text searches and filter-only browsing both exclude adult media', async t => {
+test('text search includes adult matches while unfiltered browse remains non-adult', async t => {
   mockAniList(t, ({ query, variables }) => {
     assert.match(query, /search: \$search/);
     assert.match(query, /sort: SEARCH_MATCH/);
-    assert.match(query, /isAdult: false/);
+    assert.doesNotMatch(query, /isAdult: (?:true|false)/);
     assert.equal(variables.search, 'overflow');
   });
   await searchAnime({ q: 'overflow', type: 'ANIME' });

@@ -21,18 +21,42 @@ interface Suggestion {
   score: number | null;
   format: string;
   year: number | null;
+  isAdult: boolean;
 }
 
 async function fetchSuggestions(q: string): Promise<Suggestion[]> {
   if (!q.trim()) return [];
-  const [anime, manga] = await Promise.all([
-    searchAnime({ q, type: "ANIME", perPage: 4 }).catch(() => ({ data: [] })),
-    searchAnime({ q, type: "MANGA", perPage: 3 }).catch(() => ({ data: [] })),
+  const [anime, adultAnime, manga] = await Promise.all([
+    searchAnime({ q, type: "ANIME", perPage: 4, adultOnly: false }).catch(() => ({ data: [] })),
+    searchAnime({ q, type: "ANIME", perPage: 4, adultOnly: true }).catch(() => ({ data: [] })),
+    searchAnime({ q, type: "MANGA", perPage: 3, adultOnly: false }).catch(() => ({ data: [] })),
   ]);
-  return [...(anime.data ?? []), ...(manga.data ?? [])].slice(0, 6);
+  const animeById = new Map<number, Suggestion>();
+  for (const item of [...(anime.data ?? []), ...(adultAnime.data ?? [])]) {
+    const suggestion = {
+      ...item,
+      isAdult: item.isAdult || item.genres.some((genre) => genre.toLocaleLowerCase() === "hentai"),
+    };
+    const current = animeById.get(item.id);
+    if (!current || (suggestion.isAdult && !current.isAdult)) animeById.set(item.id, suggestion);
+  }
+  const normalizedQuery = q.trim().toLocaleLowerCase();
+  const animeResults = [...animeById.values()].sort((a, b) => {
+    const rank = (title: string) => {
+      const normalizedTitle = title.toLocaleLowerCase();
+      if (normalizedTitle === normalizedQuery) return 0;
+      if (normalizedTitle.startsWith(normalizedQuery)) return 1;
+      if (normalizedTitle.includes(normalizedQuery)) return 2;
+      return 3;
+    };
+    return rank(a.title) - rank(b.title);
+  });
+  const mangaResults = (manga.data ?? []).map((item) => ({ ...item, isAdult: item.isAdult }));
+  return [...animeResults, ...mangaResults].slice(0, 6);
 }
 
 function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
+  const { adultContentUnlocked } = useAuth();
   const [, setLocation] = useLocation();
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -112,31 +136,36 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
           {loading ? (
             <div className="px-4 py-3 text-xs text-muted-foreground">Searching…</div>
           ) : (
-            suggestions.map((s) => (
-              <button
-                key={s.id}
-                onMouseDown={e => e.preventDefault()}
-                onClick={() => handleSelect(s.id)}
-                onKeyDown={e => { if (e.key === "Escape") { setOpen(false); containerRef.current?.querySelector("input")?.focus(); } }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-muted/60 transition-colors text-left"
-              >
-                <div className="w-8 h-11 rounded overflow-hidden border border-border bg-muted shrink-0">
-                  {s.cover && <img src={s.cover} alt={s.title} className="w-full h-full object-cover" />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{s.title}</p>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{s.format}</span>
-                    {s.year && <span className="text-[10px] text-muted-foreground">{s.year}</span>}
+            suggestions.map((s) => {
+              const blurredAdult = s.isAdult && !adultContentUnlocked;
+              return (
+                <button
+                  key={s.id}
+                  aria-label={blurredAdult ? "18+ anime result. Select to open the age gate." : `Open ${s.title}`}
+                  onMouseDown={e => e.preventDefault()}
+                  onClick={() => handleSelect(s.id)}
+                  onKeyDown={e => { if (e.key === "Escape") { setOpen(false); containerRef.current?.querySelector("input")?.focus(); } }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-muted/60 transition-colors text-left"
+                >
+                  <div aria-hidden={blurredAdult} className={`w-8 h-11 rounded overflow-hidden border border-border bg-muted shrink-0 ${blurredAdult ? "blur-sm" : ""}`}>
+                    {s.cover && <img src={s.cover} alt={blurredAdult ? "" : s.title} className="w-full h-full object-cover" />}
                   </div>
-                </div>
-                {s.score && (
-                  <span className="shrink-0 inline-flex items-center gap-0.5 text-[10px] font-bold text-accent">
-                    <Star className="w-2.5 h-2.5 fill-accent" />{(s.score / 10).toFixed(1)}
-                  </span>
-                )}
-              </button>
-            ))
+                  <div aria-hidden={blurredAdult} className={`flex-1 min-w-0 ${blurredAdult ? "blur-sm" : ""}`}>
+                    <p className="text-sm font-medium text-foreground truncate">{s.title}</p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{s.format}</span>
+                      {s.year && <span className="text-[10px] text-muted-foreground">{s.year}</span>}
+                    </div>
+                  </div>
+                  {blurredAdult && <span className="shrink-0 rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-bold text-accent">18+</span>}
+                  {s.score && !blurredAdult && (
+                    <span className="shrink-0 inline-flex items-center gap-0.5 text-[10px] font-bold text-accent">
+                      <Star className="w-2.5 h-2.5 fill-accent" />{(s.score / 10).toFixed(1)}
+                    </span>
+                  )}
+                </button>
+              );
+            })
           )}
         </div>
       )}

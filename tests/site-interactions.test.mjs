@@ -235,6 +235,33 @@ test("Plan to Watch saves/removes locally and keeps anime/movie IDs separate", a
   assert.match(document.body.textContent, /Plan to Watch/);
 });
 
+test("Plan to Watch also adds a signed-in anime to the AniList library", async () => {
+  localStorage.setItem("animeastral_anilist_token", "test-token");
+  let savedVariables;
+  globalThis.fetch = async (_raw, options = {}) => {
+    const body = options.body ? JSON.parse(options.body) : null;
+    const query = body?.query || "";
+    if (query.includes("Viewer"))
+      return Response.json({ data: { Viewer: { id: 707, name: "LibraryTester", statistics: {} } } });
+    if (query.includes("MediaListCollection"))
+      return Response.json({ data: { anime: { lists: [] }, manga: { lists: [] } } });
+    if (query.includes("SaveMediaListEntry")) {
+      savedVariables = body.variables;
+      return Response.json({ data: { SaveMediaListEntry: { id: 9001, status: "PLANNING", progress: 0 } } });
+    }
+    throw new Error(`Unexpected AniList request: ${query}`);
+  };
+  await show("save", {
+    item: { id: 42, kind: "anime", title: "Planned anime", cover: "cover.jpg" },
+  });
+  await flush(80);
+  await click(document.querySelector("button"));
+  await flush();
+  assert.equal(JSON.parse(localStorage.getItem(WATCHLIST_KEY))[0].id, 42);
+  assert.deepEqual(savedVariables, { mediaId: 42, status: "PLANNING" });
+  assert.match(document.body.textContent, /In AniList Library/);
+});
+
 test("storage failures show an actionable message instead of falsely claiming a title was saved", async () => {
   await show("save", {
     item: { id: 1, kind: "movie", title: "Movie", cover: "" },
@@ -669,14 +696,14 @@ test("direct watch links to adult titles remain gated and do not initialize play
 
 test("search suggestions support keyboard focus and activation", async () => {
   globalThis.fetch = async (_, options) => {
-    const { variables } = JSON.parse(options.body);
+    const { query, variables } = JSON.parse(options.body);
     return Response.json({
       data: {
         Page: {
           media:
-            variables.type === "MANGA"
+            variables.type === "MANGA" || !query.includes("isAdult: true")
               ? []
-              : [{ id: 10, title: { english: "Keyboard title" } }],
+              : [{ id: 10, isAdult: true, genres: ["Hentai"], title: { english: "Overflow" } }],
         },
       },
     });
@@ -685,7 +712,7 @@ test("search suggestions support keyboard focus and activation", async () => {
   const input = document.querySelector(
     'input[aria-label="Search anime and manga"]',
   );
-  await change(input, "Keyboard");
+  await change(input, "Overflow");
   await flush(400);
   await flush();
   await act(async () =>
@@ -693,7 +720,9 @@ test("search suggestions support keyboard focus and activation", async () => {
       new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
     ),
   );
-  assert.match(document.activeElement.textContent, /Keyboard title/);
+  assert.match(document.activeElement.textContent, /Overflow/);
+  assert.match(document.activeElement.getAttribute("aria-label"), /18\+ anime result/);
+  assert.ok(document.activeElement.querySelector(".blur-sm"), "adult search suggestion stays blurred");
   await click(document.activeElement);
   assert.equal(location.pathname, "/wiki/10");
 });
