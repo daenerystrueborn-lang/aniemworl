@@ -20,9 +20,12 @@ import { exactTitleCandidates } from "@/lib/title-matching";
 import { useEpisodeDownloads } from "@/hooks/useEpisodeDownloads";
 import { formatSpeed } from "@/lib/download";
 import { server1Failure, withServerTimeout } from "@/lib/server-failover";
+import AdultContentGate, { useAdultAccess } from "@/components/AdultContentGate";
+import { isAdultTitle } from "@/lib/adult-content";
 
 interface WikiDetail {
   id: number;
+  isAdult: boolean;
   malId: number | null;
   title: { english: string | null; romaji: string | null; native: string | null; display: string };
   cover: string;
@@ -253,6 +256,7 @@ function IFramePlayer({ anilistId, episodeNumber, track, onTrackChange }: {
 export default function WatchPage() {
   const queryClient = useQueryClient();
   const params = useParams<{ id: string }>();
+  const { allowed: hasAdultAccess, confirm: confirmAdultAccess } = useAdultAccess();
   const [location, setLocation] = useLocation();
   const id = params.id;
 
@@ -292,7 +296,8 @@ export default function WatchPage() {
     enabled: !!id,
   });
 
-  const playable = !!anime && canPlayAnime(anime);
+  const isAdult = isAdultTitle(anime);
+  const playable = !!anime && canPlayAnime(anime) && (!isAdult || hasAdultAccess);
 
   const { data: seasons = [], isLoading: seasonsLoading, isError: seasonsError, refetch: refetchSeasons } = useQuery({
     queryKey: ["anime-seasons", id],
@@ -470,6 +475,10 @@ export default function WatchPage() {
         <Link href="/" className="text-accent text-sm hover:underline">← Home</Link>
       </div>
     );
+  }
+
+  if (isAdult && !hasAdultAccess) {
+    return <AdultContentGate onConfirm={confirmAdultAccess} backHref="/home" />;
   }
 
   if (!playable) {

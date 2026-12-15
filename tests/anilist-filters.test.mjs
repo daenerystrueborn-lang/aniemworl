@@ -56,6 +56,31 @@ test('Hentai genre browsing uses the adult genre only when explicitly selected',
   await searchAnime({ genre: 'Hentai', type: 'ANIME' });
 });
 
+test('Hentai text searches stay in the explicitly adult category', async t => {
+  mockAniList(t, ({ query, variables }) => {
+    assert.match(query, /search: \$search/);
+    assert.match(query, /genre: \$genre/);
+    assert.match(query, /isAdult: true/);
+    assert.equal(variables.search, 'sample');
+    assert.equal(variables.genre, 'Hentai');
+  });
+  await searchAnime({ q: 'sample', genre: 'Hentai', type: 'ANIME' });
+});
+
+test('search results expose the adult classification for UI gating', async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async (_url, options) => {
+    const { query } = JSON.parse(options.body);
+    assert.match(query, /isAdult/);
+    return Response.json({ data: { Page: { media: [{
+      id: 99, isAdult: true, title: { english: 'Adult title' }, genres: ['Hentai'],
+    }] } } });
+  };
+  const result = await searchAnime({ q: 'Adult title', type: 'ANIME' });
+  assert.equal(result.data[0].isAdult, true);
+});
+
 test('recommendation fallback fetches only the watched anime genre fields', async t => {
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
@@ -74,7 +99,8 @@ test('text searches include 18+ titles while filter-only browsing stays SFW', as
   mockAniList(t, ({ query, variables }) => {
     assert.match(query, /search: \$search/);
     assert.match(query, /sort: SEARCH_MATCH/);
-    assert.doesNotMatch(query, /isAdult/);
+    assert.match(query, /\bisAdult\b/);
+    assert.doesNotMatch(query, /media\([^)]*isAdult\s*:/);
     assert.equal(variables.search, 'overflow');
   });
   await searchAnime({ q: 'overflow', type: 'ANIME' });

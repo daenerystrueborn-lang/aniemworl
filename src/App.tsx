@@ -47,7 +47,7 @@ export function RouterInner() {
       {!isFrontPage && <NavBar />}
       <PageTransition />
       <main id="main-content" tabIndex={-1}>
-        <PageErrorBoundary key={location.split("?")[0]}>
+        <PageErrorBoundary resetKey={location}>
           <Suspense
             fallback={
               <div

@@ -92,7 +92,8 @@ await build({
     import React from 'react';
     import { createRoot } from 'react-dom/client';
     import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-    import { Router, Route } from 'wouter';
+    import { Router, Route, useLocation } from 'wouter';
+    import PageErrorBoundary from './src/components/PageErrorBoundary';
     import { AuthProvider } from './src/lib/auth-context';
     import { useUrlFilters } from './src/hooks/useUrlFilters';
     import SaveTitleButton from './src/components/SaveTitleButton';
@@ -109,17 +110,25 @@ await build({
     import Home from './src/pages/home';
     import Latest from './src/components/LatestReleases';
     import { RouterInner } from './src/App';
+    function BoundaryContent({ location }) {
+      if (new URLSearchParams(window.location.search).has('crash')) throw new Error('probe render failure');
+      return <p>Recovered route: {location}</p>;
+    }
+    function BoundaryProbe() {
+      const [location] = useLocation();
+      return <PageErrorBoundary resetKey={location}><BoundaryContent location={location} /></PageErrorBoundary>;
+    }
     function Filters() {
       const { filters, input, setInput, update } = useUrlFilters();
       return <><input aria-label="Filter probe" value={input} onChange={e => setInput(e.target.value)} /><button onClick={() => update({ genre: '' })}>Clear genre</button><output>{JSON.stringify(filters)}</output></>;
     }
     export function mount(name, props = {}, cached = []) {
-      const Component = { save: SaveTitleButton, watchlist: Watchlist, anime: Anime, movies: Movies, playback: MoviePlayback, player: MiruPlayer, filters: Filters, nav: NavBar, wiki: Wiki, rankings: Rankings, routes: RouterInner, watch: WatchPage, tv: Tv, home: Home, latest: Latest }[name];
+      const Component = { save: SaveTitleButton, watchlist: Watchlist, anime: Anime, movies: Movies, playback: MoviePlayback, player: MiruPlayer, filters: Filters, nav: NavBar, wiki: Wiki, rankings: Rankings, routes: RouterInner, boundary: BoundaryProbe, watch: WatchPage, tv: Tv, home: Home, latest: Latest }[name];
       const route = { wiki: "/wiki/:id", watch: "/watch/:id", tv: "/tv/:id", movies: "/movies", home: "/" }[name] || "/anime";
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0, gcTime: Infinity, refetchOnWindowFocus: false } } });
       for (const [key, data] of cached) client.setQueryData(key, data);
       const root = createRoot(document.getElementById('root'));
-      root.render(<QueryClientProvider client={client}><AuthProvider><Router>{name === "routes" ? <Component /> : <Route path={route}><Component {...props} /></Route>}</Router></AuthProvider></QueryClientProvider>);
+      root.render(<QueryClientProvider client={client}><AuthProvider><Router>{name === "routes" || name === "boundary" ? <Component /> : <Route path={route}><Component {...props} /></Route>}</Router></AuthProvider></QueryClientProvider>);
       return { root, client };
     }
   `,
@@ -518,6 +527,73 @@ test("anime browse sends URL filters together and restores them in visible contr
   assert.equal(variables.fromDate, undefined);
 });
 
+test("Hentai browsing requires an 18+ confirmation before requesting adult titles", async () => {
+  history.replaceState({}, "", "/anime?genre=Hentai");
+  let requests = 0;
+  globalThis.fetch = async (_raw, options) => {
+    requests += 1;
+    const { query, variables } = JSON.parse(options.body);
+    assert.match(query, /isAdult: true/);
+    assert.equal(variables.genre, "Hentai");
+    return Response.json({ data: { Page: {
+      pageInfo: { hasNextPage: false },
+      media: [{
+        id: 99,
+        isAdult: true,
+        title: { english: "Adult category title" },
+        genres: ["Hentai"],
+        format: "OVA",
+        status: "FINISHED",
+        startDate: { year: 2020 },
+      }],
+    } } });
+  };
+  await show("anime");
+  await flush();
+  assert.equal(requests, 0, "the adult category is not queried before confirmation");
+  assert.match(document.body.textContent, /Confirm that you are 18 or older/);
+  assert.doesNotMatch(document.body.textContent, /Adult category title/);
+
+  await click([...document.querySelectorAll("button")].find((button) =>
+    /I am 18 or older/.test(button.textContent),
+  ));
+  await flush();
+  assert.equal(requests, 1);
+  assert.match(document.body.textContent, /Adult category title/);
+});
+
+test("direct hentai detail links are gated before title details are shown", async () => {
+  history.replaceState({}, "", "/wiki/99");
+  const adultTitle = {
+    id: 99,
+    isAdult: true,
+    title: { english: "Private adult title", romaji: "", native: "", display: "Private adult title" },
+    description: "Adult synopsis",
+    format: "OVA",
+    status: "FINISHED",
+    genres: ["Hentai"],
+    tags: [],
+    studios: [],
+    relations: [],
+    cover: "",
+    banner: "",
+    score: null,
+    popularity: 0,
+    favourites: 0,
+    year: 2020,
+    episodes: 2,
+    characters: [],
+  };
+  await show("wiki", {}, [[["wiki-detail", "99"], adultTitle]]);
+  assert.match(document.body.textContent, /Adults only/);
+  assert.doesNotMatch(document.body.textContent, /Private adult title|Adult synopsis/);
+  await click([...document.querySelectorAll("button")].find((button) =>
+    /I am 18 or older/.test(button.textContent),
+  ));
+  await flush();
+  assert.match(document.body.textContent, /Private adult title/);
+});
+
 test("search suggestions support keyboard focus and activation", async () => {
   globalThis.fetch = async (_, options) => {
     const { variables } = JSON.parse(options.body);
@@ -637,6 +713,41 @@ test("the actual application router reaches movie details and the unified watchl
   await click(document.querySelector('a[href="/watchlist"]'));
   await flush();
   assert.match(document.querySelector("h1").textContent, /Your Watchlist/);
+
+  // Browser back/forward updates the route through popstate without a reload.
+  await act(async () => {
+    history.pushState({}, "", "/movies/12");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await flush();
+  assert.match(document.querySelector("h1").textContent, /Upcoming route movie/);
+  await act(async () => {
+    history.pushState({}, "", "/watchlist");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await flush();
+  assert.match(document.querySelector("h1").textContent, /Your Watchlist/);
+});
+
+test("a render error boundary recovers on browser back/forward even when only the query changes", async () => {
+  history.replaceState({}, "", "/anime?crash=1");
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => errors.push(args);
+  try {
+    await show("boundary");
+    assert.match(document.querySelector('[role="alert"]').textContent, /This page could not load/);
+    assert.ok(errors.some((args) => String(args[0]).includes("Page render failed")));
+    await act(async () => {
+      history.pushState({}, "", "/anime?recovered=1");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await flush();
+    assert.match(document.body.textContent, /Recovered route: \/anime/);
+    assert.equal(document.querySelector('[role="alert"]'), null);
+  } finally {
+    console.error = originalError;
+  }
 });
 
 test("reset cancels a pending search rather than reintroducing it after debounce", async () => {
