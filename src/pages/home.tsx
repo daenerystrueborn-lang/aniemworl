@@ -10,6 +10,7 @@ import AnticipatedReleases from "@/components/AnticipatedReleases";
 import { canPlayAnime, formatReleaseDate, type PartialReleaseDate } from "@/lib/release";
 import AiringSchedule from "@/components/AiringSchedule";
 import ContinueWatching from "@/components/ContinueWatching";
+import BecauseYouWatched from "@/components/BecauseYouWatched";
 import LatestReleases from "@/components/LatestReleases";
 
 const CATEGORIES = ["Anime", "Anime Movies"] as const;
@@ -444,6 +445,11 @@ export default function HomePage() {
         {/* ── Continue Watching ── */}
         <FadeIn>
           <ContinueWatching />
+        </FadeIn>
+
+        {/* ── Personalized recommendations from watch history ── */}
+        <FadeIn delay={20}>
+          <BecauseYouWatched />
         </FadeIn>
 
         {/* ── Latest Releases ── */}
