@@ -590,9 +590,22 @@ test("the 18+ confirmation uses the requested two-step warning before unblurring
   await click([...document.querySelectorAll("button")].find((button) => button.textContent.includes("I am 18 or older")));
   assert.match(document.body.textContent, /Are you sure/);
   await click([...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "Yes"));
-  assert.match(document.body.textContent, /NOO PLS/);
-  assert.match(document.body.textContent, /Well, I warned you/);
-  await click([...document.querySelectorAll("button")].find((button) => button.textContent.includes("Yes, continue")));
+  const warningTexts = [
+    /NOO PLS/,
+    /Nooo, please think about it/,
+    /Pls noo — are you really sure/,
+    /Okay, one last warning/,
+  ];
+  for (let index = 0; index < warningTexts.length; index += 1) {
+    assert.match(document.body.textContent, warningTexts[index]);
+    assert.equal(localStorage.getItem("animeastral-adult-consent:808"), null);
+    if (index < warningTexts.length - 1) {
+      await click([...document.querySelectorAll("button")].find((button) => button.textContent.includes("Yes, continue")));
+      await flush();
+    }
+  }
+  assert.ok(document.querySelector('[aria-hidden="true"].blur-xl'), "content stays blurred until the last confirmation");
+  await click([...document.querySelectorAll("button")].find((button) => button.textContent.includes("I understand — unlock 18+ content")));
   await flush();
   assert.equal(localStorage.getItem("animeastral-adult-consent:808"), "true");
   assert.equal(document.querySelector('[aria-hidden="true"].blur-xl'), null);

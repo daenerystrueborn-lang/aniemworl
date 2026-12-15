@@ -3,6 +3,25 @@ import { createPortal } from "react-dom";
 import { ShieldAlert } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
+const WARNING_STEPS = [
+  {
+    title: "NOO PLS — it’s 18+ 😭",
+    message: "Well, I warned you. Continue only if you are 18 or older.",
+  },
+  {
+    title: "Nooo, please think about it 😭",
+    message: "That was one more reminder. This area is still for adults only.",
+  },
+  {
+    title: "Pls noo — are you really sure?",
+    message: "You can still go back and keep everything blurred.",
+  },
+  {
+    title: "Okay, one last warning!",
+    message: "This is the final reminder: continue only if you are 18 or older.",
+  },
+] as const;
+
 export default function AdultContentGate({
   children,
   isAdult = true,
@@ -13,7 +32,7 @@ export default function AdultContentGate({
   className?: string;
 }) {
   const { isLoggedIn, isLoading, login, adultContentUnlocked, confirmAdultContent } = useAuth();
-  const [confirmStep, setConfirmStep] = useState<0 | 1 | 2>(0);
+  const [confirmStep, setConfirmStep] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
   const contentRef = useRef<HTMLDivElement>(null);
   const dialogTitleId = useId();
   const locked = isAdult && (!isLoggedIn || !adultContentUnlocked);
@@ -26,10 +45,15 @@ export default function AdultContentGate({
   if (!isAdult || adultContentUnlocked) return <>{children}</>;
 
   const cancelConfirmation = () => setConfirmStep(0);
-  const acceptFinalConfirmation = () => {
+  const advanceConfirmation = () => {
+    if (confirmStep < 5) {
+      setConfirmStep((step) => (step + 1) as 1 | 2 | 3 | 4 | 5);
+      return;
+    }
     confirmAdultContent();
     setConfirmStep(0);
   };
+  const activeWarning = confirmStep >= 2 ? WARNING_STEPS[confirmStep - 2] : null;
 
   return (
     <div className={`relative isolate overflow-hidden ${className}`}>
@@ -101,16 +125,14 @@ export default function AdultContentGate({
               </>
             ) : (
               <>
-                <h2 id={dialogTitleId} className="text-lg font-bold text-foreground">NOO PLS — it’s 18+ 😭</h2>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Well, I warned you. Continue only if you are 18 or older.
-                </p>
+                <h2 id={dialogTitleId} className="text-lg font-bold text-foreground">{activeWarning?.title}</h2>
+                <p className="mt-2 text-sm text-muted-foreground">{activeWarning?.message}</p>
                 <div className="mt-5 flex flex-wrap justify-center gap-3">
                   <button type="button" onClick={cancelConfirmation} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold">
                     No, keep it blurred
                   </button>
-                  <button type="button" onClick={acceptFinalConfirmation} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground">
-                    Yes, continue
+                  <button type="button" onClick={advanceConfirmation} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground">
+                    {confirmStep === 5 ? "I understand — unlock 18+ content" : "Yes, continue"}
                   </button>
                 </div>
               </>
