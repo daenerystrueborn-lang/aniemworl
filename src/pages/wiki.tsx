@@ -5,6 +5,7 @@ import BrowseFilters from "@/components/BrowseFilters";
 import { browseMedia } from "@/lib/browse-media";
 import { Search, Star, Loader2, TrendingUp } from "lucide-react";
 import CharacterStrip from "../components/CharacterStrip";
+import AdultContentGate from "@/components/AdultContentGate";
 import { isAdultTitle } from "@/lib/adult-content";
 
 const TYPES = ["Anime", "Manga"] as const;
@@ -17,7 +18,7 @@ export default function WikiPage() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["wiki-search", filters], queryFn: () => browseMedia(filters), staleTime: 2 * 60 * 1000,
   });
-  const visibleItems = (data?.items ?? []).filter((item) => !isAdultTitle(item));
+  const visibleItems = data?.items ?? [];
 
   const showing = debouncedSearch ? `Results for "${debouncedSearch}"` : category ? `${category} ${mediaType}` : `Trending ${mediaType}`;
 
@@ -80,7 +81,8 @@ export default function WikiPage() {
         ) : (
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
             {visibleItems.map((item) => (
-              <Link key={item.id} href={`/wiki/${item.id}`} className="group cursor-pointer">
+              <AdultContentGate key={item.id} isAdult={isAdultTitle(item)} className="rounded-lg">
+              <Link href={`/wiki/${item.id}`} className="group cursor-pointer">
                 <div className="aspect-[2/3] rounded-lg overflow-hidden border border-border bg-muted mb-1.5 relative">
                   {item.cover ? (
                     <img
@@ -105,6 +107,7 @@ export default function WikiPage() {
                 <p className="text-xs text-foreground font-medium truncate leading-tight">{item.title}</p>
                 <p className="text-[10px] text-muted-foreground truncate">{item.genres.slice(0, 2).join(" · ")}</p>
               </Link>
+              </AdultContentGate>
             ))}
           </div>
         )}

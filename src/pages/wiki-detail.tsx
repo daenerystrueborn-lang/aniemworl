@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/auth-context";
 import { fetchAnimeDetails, fetchCharacter as fetchCharacterAniList } from "../lib/anilist";
 import { ANILIST_STATUS_LABELS, ANIME_STATUSES, MANGA_STATUSES } from "../lib/anilist-auth";
 import { isAdultTitle } from "@/lib/adult-content";
+import AdultContentGate from "@/components/AdultContentGate";
 
 interface WikiDetail {
   id: number;
@@ -297,6 +298,7 @@ export default function WikiDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
   const [selectedCharId, setSelectedCharId] = useState<number | null>(null);
+  const { adultContentUnlocked } = useAuth();
 
   const { data, isLoading, isError } = useQuery<WikiDetail>({
     queryKey: ["wiki-detail", id],
@@ -322,11 +324,25 @@ export default function WikiDetailPage() {
     );
   }
 
-  if (isAdultTitle(data)) {
+  if (isAdultTitle(data) && !adultContentUnlocked) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4 text-center">
-        <h1 className="text-xl font-bold">This title is not available on this site.</h1>
-        <Link href="/wiki" className="text-accent text-sm hover:underline">Back to Wiki</Link>
+      <div className="min-h-screen bg-background px-4 pt-24 pb-16">
+        <AdultContentGate className="mx-auto max-w-3xl rounded-2xl" isAdult>
+          <article className="overflow-hidden rounded-2xl border border-border bg-card">
+            {data.banner && <img src={data.banner} alt="" className="h-48 w-full object-cover" />}
+            <div className="flex flex-col gap-5 p-6 sm:flex-row">
+              {data.cover && <img src={data.cover} alt={data.title.display} className="w-36 rounded-lg object-cover" />}
+              <div>
+                <h1 className="text-2xl font-bold">{data.title.display}</h1>
+                <p className="mt-2 text-sm text-muted-foreground">18+ title · {data.genres.join(" · ")}</p>
+                <p className="mt-4 text-sm text-muted-foreground">Title details and playback are blurred until you sign in and confirm you are 18 or older.</p>
+              </div>
+            </div>
+          </article>
+        </AdultContentGate>
+        <div className="mt-5 text-center">
+          <Link href="/wiki" className="text-accent text-sm hover:underline">Back to Wiki</Link>
+        </div>
       </div>
     );
   }

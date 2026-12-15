@@ -527,24 +527,23 @@ test("anime browse sends URL filters together and restores them in visible contr
   assert.equal(variables.fromDate, undefined);
 });
 
-test("legacy Hentai browse URLs are removed and only safe titles are shown", async () => {
-  history.replaceState({}, "", "/anime?genre=Hentai&tag=Hentai");
+test("Hentai browse results are returned but blurred until sign-in and 18+ confirmation", async () => {
+  history.replaceState({}, "", "/anime?genre=Hentai");
   let requests = 0;
   globalThis.fetch = async (_raw, options) => {
     requests += 1;
     const { query, variables } = JSON.parse(options.body);
-    assert.match(query, /isAdult: false/);
-    assert.doesNotMatch(query, /genre: \$genre|tag: \$tag/);
-    assert.equal(variables.genre, undefined);
-    assert.equal(variables.tag, undefined);
+    assert.match(query, /isAdult: true/);
+    assert.match(query, /genre: \$genre/);
+    assert.equal(variables.genre, "Hentai");
     return Response.json({ data: { Page: {
       pageInfo: { hasNextPage: false },
       media: [{
         id: 99,
-        isAdult: false,
-        title: { english: "Safe anime title" },
-        genres: ["Adventure"],
-        format: "TV",
+        isAdult: true,
+        title: { english: "Adult anime title" },
+        genres: ["Hentai"],
+        format: "OVA",
         status: "FINISHED",
         startDate: { year: 2020 },
       }],
@@ -553,13 +552,14 @@ test("legacy Hentai browse URLs are removed and only safe titles are shown", asy
   await show("anime");
   await flush();
   assert.equal(requests, 1);
-  assert.equal(new URLSearchParams(location.search).get("genre"), null);
-  assert.equal(new URLSearchParams(location.search).get("tag"), null);
-  assert.doesNotMatch(document.body.textContent, /Hentai/);
-  assert.match(document.body.textContent, /Safe anime title/);
+  assert.equal(new URLSearchParams(location.search).get("genre"), "Hentai");
+  assert.match(document.body.textContent, /18\+ content/);
+  assert.match(document.body.textContent, /Sign in with AniList/);
+  assert.match(document.body.textContent, /Adult anime title/);
+  assert.equal(document.querySelector('[aria-hidden="true"]')?.classList.contains("blur-xl"), true);
 });
 
-test("direct Hentai genre detail links are blocked even if the adult flag is missing", async () => {
+test("direct Hentai genre details stay blurred behind the sign-in and age-confirmation gate", async () => {
   history.replaceState({}, "", "/wiki/99");
   const adultTitle = {
     id: 99,
@@ -582,11 +582,13 @@ test("direct Hentai genre detail links are blocked even if the adult flag is mis
     characters: [],
   };
   await show("wiki", {}, [[["wiki-detail", "99"], adultTitle]]);
-  assert.match(document.body.textContent, /This title is not available on this site/);
-  assert.doesNotMatch(document.body.textContent, /Private adult title|Adult synopsis/);
+  assert.match(document.body.textContent, /18\+ content/);
+  assert.match(document.body.textContent, /Private adult title/);
+  assert.match(document.body.textContent, /Sign in with AniList/);
+  assert.doesNotMatch(document.body.textContent, /Adult synopsis/);
 });
 
-test("direct watch links to adult-classified titles never initialize playback", async () => {
+test("direct watch links to adult titles remain gated and do not initialize playback", async () => {
   history.replaceState({}, "", "/watch/99");
   const adultTitle = {
     id: 99,
@@ -606,8 +608,9 @@ test("direct watch links to adult-classified titles never initialize playback", 
     episodes: 2,
   };
   await show("watch", {}, [[["wiki-detail", "99"], adultTitle]]);
-  assert.match(document.body.textContent, /This title is not available on this site/);
-  assert.doesNotMatch(document.body.textContent, /Private adult title/);
+  assert.match(document.body.textContent, /18\+ content/);
+  assert.match(document.body.textContent, /Private adult title/);
+  assert.match(document.body.textContent, /Sign in with AniList/);
   assert.equal(document.querySelector("iframe"), null);
 });
 

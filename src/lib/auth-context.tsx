@@ -17,8 +17,10 @@ interface AuthContextValue {
   isLoggedIn: boolean;
   isLoading: boolean;
   customPfp: string | null;
+  adultContentUnlocked: boolean;
 
   login: () => void;
+  confirmAdultContent: () => void;
   logout: () => void;
   saveEntry: (mediaId: number, status: string, title: string, cover: string, type: "ANIME" | "MANGA") => Promise<void>;
   removeEntry: (entryId: number, mediaId: number) => Promise<void>;
@@ -40,6 +42,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [watchlist, setWatchlist] = useState<WatchlistEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [customPfp, setCustomPfpState] = useState<string | null>(() => getCustomPfp());
+  const [adultContentUnlocked, setAdultContentUnlocked] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      setAdultContentUnlocked(false);
+      return;
+    }
+    try {
+      setAdultContentUnlocked(
+        localStorage.getItem(`animeastral-adult-consent:${user.id}`) === "true",
+      );
+    } catch {
+      setAdultContentUnlocked(false);
+    }
+  }, [user]);
 
   // On mount / token change, load profile + watchlist
   useEffect(() => {
@@ -68,11 +85,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     redirectToAniListLogin();
   }, []);
 
+  const confirmAdultContent = useCallback(() => {
+    if (!user) return;
+    try {
+      localStorage.setItem(`animeastral-adult-consent:${user.id}`, "true");
+    } catch { /* keep the confirmation session-only if storage is unavailable */ }
+    setAdultContentUnlocked(true);
+  }, [user]);
+
   const logout = useCallback(() => {
     clearStoredToken();
     setToken(null);
     setUser(null);
     setWatchlist([]);
+    setAdultContentUnlocked(false);
   }, []);
 
   const refetchWatchlist = useCallback(async () => {
@@ -146,7 +172,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoggedIn: !!user,
         isLoading,
         customPfp,
+        adultContentUnlocked,
         login,
+        confirmAdultContent,
         logout,
         saveEntry,
         removeEntry,

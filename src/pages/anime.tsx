@@ -7,6 +7,7 @@ import { canPlayAnime, animeReleaseState } from "@/lib/release";
 import BrowseFilters from "@/components/BrowseFilters";
 import AvailabilityBadge from "@/components/AvailabilityBadge";
 import SaveTitleButton from "@/components/SaveTitleButton";
+import AdultContentGate from "@/components/AdultContentGate";
 import { isAdultTitle } from "@/lib/adult-content";
 
 export default function AnimePage() {
@@ -28,8 +29,7 @@ export default function AnimePage() {
     queryFn: () => browseMedia(effective),
     staleTime: 5 * 60 * 1000,
   });
-  const items = data?.items ?? [];
-  const visibleItems = items.filter((item) => !isAdultTitle(item));
+  const visibleItems = data?.items ?? [];
   const goToPage = (page: number) => {
     update({ page: page <= 1 ? "" : String(page) });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -112,10 +112,8 @@ export default function AnimePage() {
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
               {visibleItems.map((item) => (
-                <article
-                  key={item.id}
-                  className="rounded-xl border border-border bg-card overflow-hidden"
-                >
+                <AdultContentGate key={item.id} isAdult={isAdultTitle(item)} className="rounded-xl">
+                  <article className="rounded-xl border border-border bg-card overflow-hidden">
                   <Link href={`/wiki/${item.id}`} className="block group">
                     <div className="aspect-[2/3] bg-muted overflow-hidden">
                       {item.cover && (
@@ -165,7 +163,8 @@ export default function AnimePage() {
                       }}
                     />
                   </div>
-                </article>
+                  </article>
+                </AdultContentGate>
               ))}
             </div>
             <div className="flex items-center justify-center gap-4 mt-8 text-sm">

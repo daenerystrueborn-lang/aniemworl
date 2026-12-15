@@ -15,6 +15,7 @@
 - Genre and tag chips on an anime or manga detail page open Browse with that filter applied (`/anime?genre=…`, `/anime?tag=…`).
 - Movies & TV have the matching controls: format (movies/TV shows), genre, release year, minimum rating, release schedule, and sort order. TV-only genres (Kids, News, Reality, Soap, Talk) simply leave movies out of that listing.
 - Invalid values are ignored. Manga-only formats are not sent as anime formats, or vice versa.
+- The Hentai (18+) anime genre is available as an explicit filter. Adult results are blurred on browse cards and direct detail/watch pages until the visitor signs in with AniList and confirms they are 18 or older. The confirmation is a self-declaration, not verified age assurance; client-side blur is not access control.
 - Search and filters combine in the AniList API request. Year uses start-date bounds so it also works for manga instead of relying on anime-only seasonal metadata.
 - Movies & TV use one TMDB discovery request per type per result page, or one `/search/multi` request when a query is typed, rather than resolving IMDb IDs separately for every card.
 - TMDB supports year filtering for search; genre and release-schedule filtering on search results is applied **per page**, explicitly explained in the UI. Discovery applies those filters server-side as well. Next/Previous still let users explore all result pages.
