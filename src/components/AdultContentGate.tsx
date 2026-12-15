@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ShieldAlert } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
@@ -12,14 +13,23 @@ export default function AdultContentGate({
   className?: string;
 }) {
   const { isLoggedIn, isLoading, login, adultContentUnlocked, confirmAdultContent } = useAuth();
+  const [confirmStep, setConfirmStep] = useState<0 | 1 | 2>(0);
   const contentRef = useRef<HTMLDivElement>(null);
+  const dialogTitleId = useId();
   const locked = isAdult && (!isLoggedIn || !adultContentUnlocked);
 
   useEffect(() => {
     if (contentRef.current) contentRef.current.inert = locked;
+    if (!locked) setConfirmStep(0);
   }, [locked]);
 
   if (!isAdult || adultContentUnlocked) return <>{children}</>;
+
+  const cancelConfirmation = () => setConfirmStep(0);
+  const acceptFinalConfirmation = () => {
+    confirmAdultContent();
+    setConfirmStep(0);
+  };
 
   return (
     <div className={`relative isolate overflow-hidden ${className}`}>
@@ -56,7 +66,7 @@ export default function AdultContentGate({
           {!isLoading && isLoggedIn && (
             <button
               type="button"
-              onClick={confirmAdultContent}
+              onClick={() => setConfirmStep(1)}
               className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent/90"
             >
               I am 18 or older — continue
@@ -64,6 +74,51 @@ export default function AdultContentGate({
           )}
         </div>
       </div>
+
+      {confirmStep > 0 && isLoggedIn && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={dialogTitleId}
+            className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 text-center shadow-2xl"
+          >
+            <ShieldAlert className="mx-auto mb-3 h-9 w-9 text-accent" aria-hidden="true" />
+            {confirmStep === 1 ? (
+              <>
+                <h2 id={dialogTitleId} className="text-lg font-bold text-foreground">Are you sure?</h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  This area is for adults. Are you confirming that you are 18 or older?
+                </p>
+                <div className="mt-5 flex justify-center gap-3">
+                  <button type="button" onClick={cancelConfirmation} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold">
+                    No, go back
+                  </button>
+                  <button type="button" onClick={() => setConfirmStep(2)} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground">
+                    Yes
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 id={dialogTitleId} className="text-lg font-bold text-foreground">NOO PLS — it’s 18+ 😭</h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Well, I warned you. Continue only if you are 18 or older.
+                </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-3">
+                  <button type="button" onClick={cancelConfirmation} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold">
+                    No, keep it blurred
+                  </button>
+                  <button type="button" onClick={acceptFinalConfirmation} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground">
+                    Yes, continue
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
