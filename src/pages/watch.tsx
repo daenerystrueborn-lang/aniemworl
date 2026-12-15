@@ -446,9 +446,11 @@ export default function WatchPage() {
         animeTitle: anime.title.display,
         animeImage: anime.cover,
         cover: anime.banner || anime.cover,
+        genres: anime.genres || [],
         timestamp: Date.now(),
       };
       localStorage.setItem("watch-history", JSON.stringify(history));
+      window.dispatchEvent(new Event("animeastral-watch-history-change"));
     } catch { /* ignore */ }
   }, [id, currentEp, anime, playable]);
 

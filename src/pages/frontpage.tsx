@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { Play, Shield, Zap, Globe, ArrowRight, Tv, Film, Star } from "lucide-react";
+import BrandWordmark from "@/components/BrandWordmark";
 
 const EXPLORE_LINKS = [
   { label: "Browse Anime", href: "/anime" },
@@ -37,9 +38,8 @@ export default function FrontPage() {
       {/* ── Minimal top bar ── */}
       <header className="fixed top-0 left-0 right-0 z-50 bg-[hsl(0_0%_4%/0.95)] backdrop-blur-md border-b border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <img src="/logo.png" alt="Animeastral" className="w-7 h-7 rounded object-cover" />
-            <span className="font-bold text-foreground tracking-tight text-base">Animeastral</span>
+          <Link href="/" aria-label="Animeastral home" className="flex items-center">
+            <BrandWordmark className="text-[1.35rem] sm:text-2xl" />
           </Link>
           <Link
             href="/home"

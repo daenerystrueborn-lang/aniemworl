@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Search, Menu, X, Star, LogIn, LogOut, User } from "lucide-react";
 import { searchAnime } from "../lib/anilist";
 import { useAuth } from "../lib/auth-context";
+import BrandWordmark from "@/components/BrandWordmark";
 
 const navLinks = [
   { label: "Home", href: "/home" },
@@ -243,10 +244,9 @@ export default function NavBar() {
   return (
     <header onKeyDown={e => { if (e.key === "Escape") { setMobileOpen(false); setSearchOpen(false); } }} className="fixed top-0 left-0 right-0 z-50 bg-[hsl(0_0%_4%/0.95)] backdrop-blur-md border-b border-border">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-4">
-        {/* Logo */}
-        <Link href="/" className="flex items-center gap-2 shrink-0 mr-2">
-          <img src="/logo.png" alt="Animeastral" className="w-7 h-7 rounded object-cover" />
-          <span className="font-bold text-foreground tracking-tight text-base hidden sm:block">Animeastral</span>
+        {/* Wordmark */}
+        <Link href="/" aria-label="Animeastral home" className="flex shrink-0 items-center mr-2">
+          <BrandWordmark className="text-[1.35rem] sm:text-2xl" />
         </Link>
 
         {/* Desktop nav */}
