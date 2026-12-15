@@ -41,7 +41,6 @@ export const GENRE_OPTIONS = [
   { value: "Boys Love", label: "Boys’ Love (BL / Yaoi)", group: "Relationships & maturity" },
   { value: "Girls Love", label: "Girls’ Love (GL / Yuri)", group: "Relationships & maturity" },
   { value: "Ecchi", label: "Ecchi", group: "Relationships & maturity" },
-  { value: "Hentai", label: "Hentai / Adult (18+)", group: "Relationships & maturity" },
 
   { value: "Detective", label: "Detective", group: "Additional AniList tags" },
   { value: "Magic", label: "Magic", group: "Additional AniList tags" },
@@ -164,6 +163,7 @@ export interface BrowseFilters {
 const NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} &.'\-]{0,39}$/u;
 function cleanName(value: string | null): string {
   const name = (value || "").trim();
+  if (name.toLocaleLowerCase() === "hentai") return "";
   return NAME_PATTERN.test(name) ? name : "";
 }
 

@@ -5,7 +5,6 @@ import { ChevronDown, ChevronRight, Loader2, Sparkles, Star } from "lucide-react
 import { fetchAnimeGenres, searchAnime, type AnimeMedia } from "@/lib/anilist";
 import { canPlayAnime } from "@/lib/release";
 import { filterAndRankRecommendations, recommendationGenres } from "@/lib/recommendations";
-import AdultContentGate, { useAdultAccess } from "@/components/AdultContentGate";
 import { isAdultTitle } from "@/lib/adult-content";
 
 const HISTORY_KEY = "watch-history";
@@ -87,7 +86,6 @@ function RecommendationCard({ item }: { item: AnimeMedia }) {
 }
 
 function RecommendationRow({ id, entry }: { id: string; entry: HistoryEntry }) {
-  const { allowed: hasAdultAccess, confirm: confirmAdultAccess } = useAdultAccess();
   const [expanded, setExpanded] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const { data, isLoading, isError } = useQuery({
@@ -97,10 +95,8 @@ function RecommendationRow({ id, entry }: { id: string; entry: HistoryEntry }) {
     retry: 1,
     enabled: expanded,
   });
-  const items = data?.items ?? [];
-  const adultItems = items.filter(isAdultTitle);
-  const availableItems = hasAdultAccess ? items : items.filter((item) => !isAdultTitle(item));
-  const visibleItems = showAll ? availableItems : availableItems.slice(0, INITIAL_ROW_SIZE);
+  const items = (data?.items ?? []).filter((item) => !isAdultTitle(item));
+  const visibleItems = showAll ? items : items.slice(0, INITIAL_ROW_SIZE);
   const title = entry.animeTitle || `Anime #${id}`;
   const genres = data?.genres || recommendationGenres(entry.genres || []);
   const genreHref = genres[0] ? `/anime?genre=${encodeURIComponent(genres[0])}` : "/anime";
@@ -129,17 +125,14 @@ function RecommendationRow({ id, entry }: { id: string; entry: HistoryEntry }) {
         <p className="py-6 text-center text-xs text-muted-foreground">No similar titles found yet.</p>
       ) : (
         <>
-          {adultItems.length > 0 && !hasAdultAccess && (
-            <AdultContentGate onConfirm={confirmAdultAccess} backHref="/home" />
-          )}
           {visibleItems.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">Adult recommendations are hidden until you confirm you are 18 or older.</p>
+            <p className="py-6 text-center text-xs text-muted-foreground">No similar titles found yet.</p>
           ) : (
             <>
               <div className={showAll ? "grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8" : "flex gap-2.5 overflow-x-auto pb-2 scrollbar-none sm:gap-3"}>
                 {visibleItems.map((item) => <RecommendationCard key={item.id} item={item} />)}
               </div>
-              {availableItems.length > INITIAL_ROW_SIZE && <button type="button" onClick={() => setShowAll((value) => !value)} className="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-accent/40 hover:text-foreground">{showAll ? "Show less" : `Show all ${availableItems.length}`}</button>}
+              {items.length > INITIAL_ROW_SIZE && <button type="button" onClick={() => setShowAll((value) => !value)} className="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-accent/40 hover:text-foreground">{showAll ? "Show less" : `Show all ${items.length}`}</button>}
             </>
           )}
         </>

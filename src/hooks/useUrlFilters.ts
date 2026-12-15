@@ -10,6 +10,14 @@ export function useUrlFilters() {
   useEffect(() => {
     setInput(filters.q);
   }, [filters.q]);
+  useEffect(() => {
+    const params = new URLSearchParams(raw);
+    const patch: Record<string, string> = {};
+    if (params.get("genre")?.toLocaleLowerCase() === "hentai") patch.genre = "";
+    if (params.get("tag")?.toLocaleLowerCase() === "hentai") patch.tag = "";
+    if (Object.keys(patch).length)
+      navigate(`${location.split("?")[0]}${updateSearch(raw, patch)}`, { replace: true });
+  }, [raw, location, navigate]);
   // Changing any filter starts again from the first page.
   const update = (patch: Record<string, string>, replace = false) => {
     const next = "page" in patch ? patch : { ...patch, page: "" };

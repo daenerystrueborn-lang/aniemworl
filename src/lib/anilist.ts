@@ -343,12 +343,8 @@ export async function searchAnime(opts: {
         : "POPULARITY_DESC";
 
   const varDefs = ["$type: MediaType", "$page: Int", "$perPage: Int"];
-  const filters = ["type: $type", `sort: ${sort}`];
-  // Text searches can include adult titles. Otherwise keep general browsing
-  // safe, except when the user explicitly selects the Hentai/Adult category.
-  const adultCategory = [genre, tag].some((category) => category?.toLocaleLowerCase() === "hentai");
-  if (adultCategory) filters.push("isAdult: true");
-  else if (!search) filters.push("isAdult: false");
+  // Keep adult-classified titles out of all browse and text-search results.
+  const filters = ["type: $type", `sort: ${sort}`, "isAdult: false"];
   const variables: Record<string, unknown> = { type, page, perPage };
   if (search) {
     varDefs.push("$search: String");

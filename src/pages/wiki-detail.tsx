@@ -12,7 +12,6 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { fetchAnimeDetails, fetchCharacter as fetchCharacterAniList } from "../lib/anilist";
 import { ANILIST_STATUS_LABELS, ANIME_STATUSES, MANGA_STATUSES } from "../lib/anilist-auth";
-import AdultContentGate, { useAdultAccess } from "@/components/AdultContentGate";
 import { isAdultTitle } from "@/lib/adult-content";
 
 interface WikiDetail {
@@ -297,7 +296,6 @@ function LibraryButton({
 export default function WikiDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
-  const { allowed: hasAdultAccess, confirm: confirmAdultAccess } = useAdultAccess();
   const [selectedCharId, setSelectedCharId] = useState<number | null>(null);
 
   const { data, isLoading, isError } = useQuery<WikiDetail>({
@@ -324,8 +322,13 @@ export default function WikiDetailPage() {
     );
   }
 
-  if (isAdultTitle(data) && !hasAdultAccess) {
-    return <AdultContentGate onConfirm={confirmAdultAccess} backHref="/wiki" />;
+  if (isAdultTitle(data)) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4 text-center">
+        <h1 className="text-xl font-bold">This title is not available on this site.</h1>
+        <Link href="/wiki" className="text-accent text-sm hover:underline">Back to Wiki</Link>
+      </div>
+    );
   }
 
   const isRead = ["MANGA", "NOVEL", "ONE_SHOT", "MANHWA", "MANHUA"].includes(data.format);
