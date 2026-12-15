@@ -341,9 +341,10 @@ export async function searchAnime(opts: {
 
   const varDefs = ["$type: MediaType", "$page: Int", "$perPage: Int"];
   const filters = ["type: $type", `sort: ${sort}`];
-  // Text searches match every title, including 18+ entries (AniList only hides
-  // adult media when the query explicitly asks). Filter-only browsing stays SFW.
-  if (!search) filters.push("isAdult: false");
+  // Text searches can include adult titles. Otherwise keep general browsing
+  // safe, except when the user explicitly selects the Hentai/Adult category.
+  const adultCategory = [genre, tag].some((category) => category?.toLocaleLowerCase() === "hentai");
+  if (!search) filters.push(adultCategory ? "isAdult: true" : "isAdult: false");
   const variables: Record<string, unknown> = { type, page, perPage };
   if (search) {
     varDefs.push("$search: String");

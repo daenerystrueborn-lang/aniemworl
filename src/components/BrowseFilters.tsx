@@ -2,12 +2,11 @@ import { X } from "lucide-react";
 import {
   EPISODE_RANGES,
   FORMATS,
-  GENRES,
+  GENRE_OPTIONS,
   RATINGS,
   SEASONS,
   SORTS,
   STATUSES,
-  TAG_GENRES,
   type BrowseFilters as Filters,
 } from "@/lib/browse-filters";
 import FilterBar, { type FilterField } from "@/components/FilterBar";
@@ -48,10 +47,10 @@ export default function BrowseFilters({
       key: "genre",
       label: "Genre",
       allLabel: "All genres",
-      options: GENRES.map((genre) => ({
-        value: genre,
-        label: genre,
-        group: TAG_GENRES.has(genre) ? "Tags" : "Genres",
+      options: GENRE_OPTIONS.map((genre) => ({
+        value: genre.value,
+        label: genre.label,
+        group: genre.group,
       })),
     },
     {

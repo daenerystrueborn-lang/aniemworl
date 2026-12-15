@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   currentAnimeSeason,
+  GENRE_OPTIONS,
   parseFilters,
   updateSearch,
 } from "../src/lib/browse-filters.ts";
@@ -19,6 +20,19 @@ import {
 import { animeReleaseState, movieReleaseState } from "../src/lib/release.ts";
 import { subtitleTrackIndex } from "../src/lib/subtitles.ts";
 import { fetchCatalog, parseCatalogFilters } from "../src/lib/tmdb.ts";
+
+test("anime genre selector covers the guide's story, trope, demographic, and maturity groups", () => {
+  const values = new Set(GENRE_OPTIONS.map((option) => option.value));
+  for (const category of [
+    "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Sci-Fi", "Horror",
+    "Mystery", "Thriller", "Romance", "Slice of Life", "Sports", "Historical",
+    "Military", "Music", "Gourmet", "Psychological", "Isekai", "Reverse Isekai",
+    "Mecha", "Mahou Shoujo", "Iyashikei", "Cute Girls Doing Cute Things",
+    "Supernatural", "Delinquents", "Sekaikei", "Kaiju", "Kodomomuke", "Shounen",
+    "Shoujo", "Seinen", "Josei", "Harem", "Reverse Harem", "Boys Love",
+    "Girls Love", "Ecchi", "Hentai",
+  ]) assert.ok(values.has(category), `${category} should be available`);
+});
 
 for (const [date, year, season] of [
   ["2026-01-01", 2026, "WINTER"],
