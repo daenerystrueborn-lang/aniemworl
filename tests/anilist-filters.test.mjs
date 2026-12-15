@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { searchAnime, fetchTrending } from '../src/lib/anilist.ts';
+import { searchAnime, fetchTrending, fetchAnimeGenres } from '../src/lib/anilist.ts';
 
 function mockAniList(t, inspect) {
   const original = globalThis.fetch;
@@ -45,13 +45,29 @@ test('trending tag filters combine with airing and format filters', async t => {
   await fetchTrending({ genre: 'Isekai', status: 'RELEASING', format: 'TV', perPage: 24 });
 });
 
-test('Hentai genre browsing uses the adult tag only when explicitly selected', async t => {
+test('Hentai genre browsing uses the adult genre only when explicitly selected', async t => {
   mockAniList(t, ({ query, variables }) => {
-    assert.match(query, /tag: \$tag/);
+    assert.match(query, /genre: \$genre/);
+    assert.doesNotMatch(query, /tag: \$tag/);
     assert.match(query, /isAdult: true/);
-    assert.equal(variables.tag, 'Hentai');
+    assert.equal(variables.genre, 'Hentai');
+    assert.equal(variables.tag, undefined);
   });
   await searchAnime({ genre: 'Hentai', type: 'ANIME' });
+});
+
+test('recommendation fallback fetches only the watched anime genre fields', async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'https://graphql.anilist.co');
+    const { query, variables } = JSON.parse(options.body);
+    assert.ok(query.includes('Media(id: $id, type: ANIME) { genres }'));
+    assert.doesNotMatch(query, /characters|relations/);
+    assert.deepEqual(variables, { id: 123 });
+    return Response.json({ data: { Media: { genres: ['Comedy', 'Hentai'] } } });
+  };
+  assert.deepEqual(await fetchAnimeGenres(123), ['Comedy', 'Hentai']);
 });
 
 test('text searches include 18+ titles while filter-only browsing stays SFW', async t => {

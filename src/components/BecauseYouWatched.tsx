@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { ChevronDown, ChevronRight, Loader2, Sparkles, Star } from "lucide-react";
-import { fetchAnimeDetails, searchAnime, type AnimeMedia } from "@/lib/anilist";
+import { fetchAnimeGenres, searchAnime, type AnimeMedia } from "@/lib/anilist";
 import { canPlayAnime } from "@/lib/release";
 import { filterAndRankRecommendations, recommendationGenres } from "@/lib/recommendations";
 
@@ -19,6 +19,23 @@ type HistoryEntry = {
 };
 type WatchHistory = Record<string, HistoryEntry>;
 
+const GENRE_RESULTS_TTL = 5 * 60 * 1000;
+const genreResultsCache = new Map<string, { expiresAt: number; promise: Promise<AnimeMedia[]> }>();
+
+function fetchGenreCandidates(genre: string): Promise<AnimeMedia[]> {
+  const cached = genreResultsCache.get(genre);
+  if (cached && cached.expiresAt > Date.now()) return cached.promise;
+
+  const promise = searchAnime({ type: "ANIME", genre, sort: "TRENDING_DESC", page: 1, perPage: 50 })
+    .then((result) => result.data);
+  const entry = { expiresAt: Date.now() + GENRE_RESULTS_TTL, promise };
+  genreResultsCache.set(genre, entry);
+  void promise.catch(() => {
+    if (genreResultsCache.get(genre) === entry) genreResultsCache.delete(genre);
+  });
+  return promise;
+}
+
 function readHistory(): WatchHistory {
   try {
     const value = JSON.parse(localStorage.getItem(HISTORY_KEY) || "{}");
@@ -31,18 +48,15 @@ function readHistory(): WatchHistory {
 async function getRecommendations(id: string, historyGenres?: string[]): Promise<{ genres: string[]; items: AnimeMedia[] }> {
   let genres = (historyGenres || []).filter((genre) => typeof genre === "string");
   if (!genres.length) {
-    const details = await fetchAnimeDetails(Number(id));
-    genres = (details.genres || []).filter((genre: unknown): genre is string => typeof genre === "string");
+    genres = await fetchAnimeGenres(Number(id));
   }
   genres = recommendationGenres(genres);
   if (!genres.length) return { genres: [], items: [] };
 
-  const results = await Promise.all(genres.map((genre) =>
-    searchAnime({ type: "ANIME", genre, sort: "TRENDING_DESC", page: 1, perPage: 24 }),
-  ));
+  const resultPages = await Promise.all(genres.map(fetchGenreCandidates));
   const watchedIds = Object.keys(readHistory()).map(Number);
   const items = filterAndRankRecommendations(
-    results.map((result) => result.data),
+    resultPages,
     genres,
     [...watchedIds, Number(id)],
   );
@@ -78,11 +92,13 @@ function RecommendationRow({ id, entry }: { id: string; entry: HistoryEntry }) {
     queryFn: () => getRecommendations(id, entry.genres),
     staleTime: 30 * 60 * 1000,
     retry: 1,
+    enabled: expanded,
   });
   const items = data?.items ?? [];
   const visibleItems = showAll ? items : items.slice(0, INITIAL_ROW_SIZE);
   const title = entry.animeTitle || `Anime #${id}`;
-  const genreHref = data?.genres[0] ? `/anime?genre=${encodeURIComponent(data.genres[0])}` : "/anime";
+  const genres = data?.genres || recommendationGenres(entry.genres || []);
+  const genreHref = genres[0] ? `/anime?genre=${encodeURIComponent(genres[0])}` : "/anime";
 
   return (
     <section className="rounded-2xl border border-border bg-card/50 p-3 sm:p-4">
@@ -93,7 +109,7 @@ function RecommendationRow({ id, entry }: { id: string; entry: HistoryEntry }) {
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-bold text-foreground">Because you watched {title}</span>
-            <span className="block text-[11px] text-muted-foreground">{data?.genres.join(" · ") || "Finding similar genres…"}</span>
+            <span className="block text-[11px] text-muted-foreground">{genres.join(" · ") || (expanded ? "Finding similar genres…" : "Select to load recommendations")}</span>
           </span>
           <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`} />
         </button>

@@ -28,11 +28,13 @@ export function filterAndRankRecommendations(
   return [...unique.values()]
     .map((item) => ({
       item,
-      matches: item.genres.filter((genre) => selectedGenres.has(genre.trim().toLocaleLowerCase())).length,
+      matches: new Set(item.genres
+        .map((genre) => genre.trim().toLocaleLowerCase())
+        .filter((genre) => selectedGenres.has(genre))).size,
     }))
-    // Be defensive: never show a title unless its metadata confirms the
-    // requested genre, even if an upstream query returns loose results.
-    .filter(({ matches }) => matches > 0)
+    // Require the whole selected genre combination. A title matching only
+    // Comedy must not be recommended for a Comedy + Hentai watch, for example.
+    .filter(({ matches }) => matches === selectedGenres.size)
     .sort((a, b) => b.matches - a.matches || (b.item.score || 0) - (a.item.score || 0))
     .map(({ item }) => item);
 }

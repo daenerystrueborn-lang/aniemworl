@@ -448,6 +448,18 @@ export async function fetchRecentEpisodes(
   return recent;
 }
 
+// Lightweight metadata for recommendation rows that predate stored genres.
+// Avoid fetching cast and franchise relations just to discover genre names.
+export async function fetchAnimeGenres(id: number): Promise<string[]> {
+  const json = await anilistQuery(`query ($id: Int) {
+    Media(id: $id, type: ANIME) { genres }
+  }`, { id });
+  const genres = json.data?.Media?.genres;
+  return Array.isArray(genres)
+    ? genres.filter((genre: unknown): genre is string => typeof genre === "string")
+    : [];
+}
+
 // Lightweight refresh for saved titles; avoid fetching cast/relations per card.
 export async function fetchAnimeRelease(id: number) {
   const json = await anilistQuery(`query ($id: Int) {
