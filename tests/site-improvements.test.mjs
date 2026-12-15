@@ -30,9 +30,8 @@ test("anime genre selector covers the guide's story, trope, demographic, and mat
     "Mecha", "Mahou Shoujo", "Iyashikei", "Cute Girls Doing Cute Things",
     "Supernatural", "Delinquents", "Sekaikei", "Kaiju", "Kodomomuke", "Shounen",
     "Shoujo", "Seinen", "Josei", "Harem", "Reverse Harem", "Boys Love",
-    "Girls Love", "Ecchi",
+    "Girls Love", "Ecchi", "Hentai",
   ]) assert.ok(values.has(category), `${category} should be available`);
-  assert.equal(values.has("Hentai"), false, "Hentai is not available in browse filters");
 });
 
 for (const [date, year, season] of [
@@ -56,8 +55,8 @@ test("shared filters validate values and round-trip without dropping other selec
   const parsed = parseFilters(initial);
   assert.equal(parsed.q, "Re:ZERO");
   assert.equal(parsed.genre, "Isekai");
-  assert.equal(parseFilters("?genre=Hentai&tag=Hentai").genre, "");
-  assert.equal(parseFilters("?genre=Hentai&tag=Hentai").tag, "");
+  assert.equal(parseFilters("?genre=Hentai").genre, "Hentai");
+  assert.equal(parseFilters("?tag=Hentai").tag, "Hentai");
   assert.equal(parsed.year, "2027");
   assert.equal(
     parseFilters(updateSearch(initial, { q: "", year: "2028" })).q,

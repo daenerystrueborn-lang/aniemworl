@@ -21,6 +21,8 @@ import { useEpisodeDownloads } from "@/hooks/useEpisodeDownloads";
 import { formatSpeed } from "@/lib/download";
 import { server1Failure, withServerTimeout } from "@/lib/server-failover";
 import { isAdultTitle } from "@/lib/adult-content";
+import AdultContentGate from "@/components/AdultContentGate";
+import { useAuth } from "@/lib/auth-context";
 
 interface WikiDetail {
   id: number;
@@ -254,6 +256,7 @@ function IFramePlayer({ anilistId, episodeNumber, track, onTrackChange }: {
 
 export default function WatchPage() {
   const queryClient = useQueryClient();
+  const { adultContentUnlocked } = useAuth();
   const params = useParams<{ id: string }>();
   const [location, setLocation] = useLocation();
   const id = params.id;
@@ -295,7 +298,7 @@ export default function WatchPage() {
   });
 
   const isAdult = isAdultTitle(anime);
-  const playable = !!anime && canPlayAnime(anime) && !isAdult;
+  const playable = !!anime && canPlayAnime(anime) && (!isAdult || adultContentUnlocked);
 
   const { data: seasons = [], isLoading: seasonsLoading, isError: seasonsError, refetch: refetchSeasons } = useQuery({
     queryKey: ["anime-seasons", id],
@@ -475,11 +478,25 @@ export default function WatchPage() {
     );
   }
 
-  if (isAdult) {
+  if (isAdult && !adultContentUnlocked) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4 text-center">
-        <p className="text-sm text-muted-foreground">This title is not available on this site.</p>
-        <Link href="/home" className="text-accent text-sm hover:underline">← Home</Link>
+      <div className="min-h-screen bg-background px-4 pt-24 pb-16">
+        <AdultContentGate className="mx-auto max-w-3xl rounded-2xl" isAdult>
+          <article className="overflow-hidden rounded-2xl border border-border bg-card">
+            {anime.banner && <img src={anime.banner} alt="" className="h-48 w-full object-cover" />}
+            <div className="flex flex-col gap-5 p-6 sm:flex-row">
+              {anime.cover && <img src={anime.cover} alt={anime.title.display} className="w-36 rounded-lg object-cover" />}
+              <div>
+                <h1 className="text-2xl font-bold">{anime.title.display}</h1>
+                <p className="mt-2 text-sm text-muted-foreground">18+ title · {anime.genres.join(" · ")}</p>
+                <p className="mt-4 text-sm text-muted-foreground">Playback and title details are blurred until you sign in and confirm you are 18 or older.</p>
+              </div>
+            </div>
+          </article>
+        </AdultContentGate>
+        <div className="mt-5 text-center">
+          <Link href="/wiki" className="text-accent text-sm hover:underline">Back to Wiki</Link>
+        </div>
       </div>
     );
   }

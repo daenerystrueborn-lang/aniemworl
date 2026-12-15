@@ -143,7 +143,8 @@ export async function fetchTrending(opts: {
   const { format = null, status = null, genre = null } = opts;
 
   const varDefs: string[] = ["$type: MediaType", "$perPage: Int"];
-  const filters: string[] = ["type: $type", "sort: TRENDING_DESC", "isAdult: false"];
+  const includeAdult = type === "ANIME" && genre?.toLocaleLowerCase() === "hentai";
+  const filters: string[] = ["type: $type", "sort: TRENDING_DESC", `isAdult: ${includeAdult}`];
   const variables: Record<string, unknown> = { type, perPage };
 
   if (format) { varDefs.push("$format: MediaFormat"); filters.push("format: $format"); variables.format = format; }
@@ -342,9 +343,10 @@ export async function searchAnime(opts: {
         ? "SEARCH_MATCH"
         : "POPULARITY_DESC";
 
+  const includeAdult = type === "ANIME" && genre?.toLocaleLowerCase() === "hentai";
   const varDefs = ["$type: MediaType", "$page: Int", "$perPage: Int"];
-  // Keep adult-classified titles out of all browse and text-search results.
-  const filters = ["type: $type", `sort: ${sort}`, "isAdult: false"];
+  // Adult titles are available only through the explicit Hentai genre filter.
+  const filters = ["type: $type", `sort: ${sort}`, `isAdult: ${includeAdult}`];
   const variables: Record<string, unknown> = { type, page, perPage };
   if (search) {
     varDefs.push("$search: String");

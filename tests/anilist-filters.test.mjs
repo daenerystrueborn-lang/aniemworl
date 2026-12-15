@@ -45,10 +45,10 @@ test('trending tag filters combine with airing and format filters', async t => {
   await fetchTrending({ genre: 'Isekai', status: 'RELEASING', format: 'TV', perPage: 24 });
 });
 
-test('legacy Hentai category URLs cannot query adult media', async t => {
+test('Hentai category browsing queries adult media so the age gate can blur results', async t => {
   mockAniList(t, ({ query, variables }) => {
     assert.match(query, /genre: \$genre/);
-    assert.match(query, /isAdult: false/);
+    assert.match(query, /isAdult: true/);
     assert.equal(variables.genre, 'Hentai');
   });
   await searchAnime({ genre: 'Hentai', type: 'ANIME' });

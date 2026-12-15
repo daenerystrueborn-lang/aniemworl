@@ -27,7 +27,7 @@ await build({
         const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
         for (const [key, data] of cached) client.setQueryData(key, data);
         const Component = { watch: WatchPage, playback: MoviePlayback, movie: MovieDetail, upcoming: AnticipatedReleases, wiki: WikiDetailPage, home: HomePage }[component];
-        const content = component === 'wiki' ? React.createElement(AuthProvider, null, React.createElement(Component, props)) : React.createElement(Component, props);
+        const content = ['wiki', 'watch'].includes(component) ? React.createElement(AuthProvider, null, React.createElement(Component, props)) : React.createElement(Component, props);
         const routePath = component === 'movie' ? '/movies/:id' : component === 'wiki' ? '/wiki/:id' : component === 'home' ? '/home' : '/watch/:id';
         const html = renderToStaticMarkup(
           React.createElement(QueryClientProvider, { client },
