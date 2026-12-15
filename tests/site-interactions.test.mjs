@@ -527,22 +527,24 @@ test("anime browse sends URL filters together and restores them in visible contr
   assert.equal(variables.fromDate, undefined);
 });
 
-test("Hentai browsing requires an 18+ confirmation before requesting adult titles", async () => {
-  history.replaceState({}, "", "/anime?genre=Hentai");
+test("legacy Hentai browse URLs are removed and only safe titles are shown", async () => {
+  history.replaceState({}, "", "/anime?genre=Hentai&tag=Hentai");
   let requests = 0;
   globalThis.fetch = async (_raw, options) => {
     requests += 1;
     const { query, variables } = JSON.parse(options.body);
-    assert.match(query, /isAdult: true/);
-    assert.equal(variables.genre, "Hentai");
+    assert.match(query, /isAdult: false/);
+    assert.doesNotMatch(query, /genre: \$genre|tag: \$tag/);
+    assert.equal(variables.genre, undefined);
+    assert.equal(variables.tag, undefined);
     return Response.json({ data: { Page: {
       pageInfo: { hasNextPage: false },
       media: [{
         id: 99,
-        isAdult: true,
-        title: { english: "Adult category title" },
-        genres: ["Hentai"],
-        format: "OVA",
+        isAdult: false,
+        title: { english: "Safe anime title" },
+        genres: ["Adventure"],
+        format: "TV",
         status: "FINISHED",
         startDate: { year: 2020 },
       }],
@@ -550,23 +552,18 @@ test("Hentai browsing requires an 18+ confirmation before requesting adult title
   };
   await show("anime");
   await flush();
-  assert.equal(requests, 0, "the adult category is not queried before confirmation");
-  assert.match(document.body.textContent, /Confirm that you are 18 or older/);
-  assert.doesNotMatch(document.body.textContent, /Adult category title/);
-
-  await click([...document.querySelectorAll("button")].find((button) =>
-    /I am 18 or older/.test(button.textContent),
-  ));
-  await flush();
   assert.equal(requests, 1);
-  assert.match(document.body.textContent, /Adult category title/);
+  assert.equal(new URLSearchParams(location.search).get("genre"), null);
+  assert.equal(new URLSearchParams(location.search).get("tag"), null);
+  assert.doesNotMatch(document.body.textContent, /Hentai/);
+  assert.match(document.body.textContent, /Safe anime title/);
 });
 
-test("direct hentai detail links are gated before title details are shown", async () => {
+test("direct Hentai genre detail links are blocked even if the adult flag is missing", async () => {
   history.replaceState({}, "", "/wiki/99");
   const adultTitle = {
     id: 99,
-    isAdult: true,
+    isAdult: false,
     title: { english: "Private adult title", romaji: "", native: "", display: "Private adult title" },
     description: "Adult synopsis",
     format: "OVA",
@@ -585,13 +582,33 @@ test("direct hentai detail links are gated before title details are shown", asyn
     characters: [],
   };
   await show("wiki", {}, [[["wiki-detail", "99"], adultTitle]]);
-  assert.match(document.body.textContent, /Adults only/);
+  assert.match(document.body.textContent, /This title is not available on this site/);
   assert.doesNotMatch(document.body.textContent, /Private adult title|Adult synopsis/);
-  await click([...document.querySelectorAll("button")].find((button) =>
-    /I am 18 or older/.test(button.textContent),
-  ));
-  await flush();
-  assert.match(document.body.textContent, /Private adult title/);
+});
+
+test("direct watch links to adult-classified titles never initialize playback", async () => {
+  history.replaceState({}, "", "/watch/99");
+  const adultTitle = {
+    id: 99,
+    isAdult: true,
+    malId: null,
+    title: { english: "Private adult title", romaji: "", native: "", display: "Private adult title" },
+    description: "",
+    format: "OVA",
+    status: "FINISHED",
+    genres: ["Hentai"],
+    studios: [],
+    relations: [],
+    cover: "",
+    banner: "",
+    startDate: { year: 2020 },
+    year: 2020,
+    episodes: 2,
+  };
+  await show("watch", {}, [[["wiki-detail", "99"], adultTitle]]);
+  assert.match(document.body.textContent, /This title is not available on this site/);
+  assert.doesNotMatch(document.body.textContent, /Private adult title/);
+  assert.equal(document.querySelector("iframe"), null);
 });
 
 test("search suggestions support keyboard focus and activation", async () => {

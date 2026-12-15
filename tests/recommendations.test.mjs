@@ -9,24 +9,26 @@ function anime(id, genres, score = 80) {
   return { id, title: `Anime ${id}`, genres, score };
 }
 
-test("recommendation genres include hentai and deduplicate categories", () => {
+test("recommendation genres omit Hentai and deduplicate remaining categories", () => {
   assert.deepEqual(
     recommendationGenres(["Comedy", "Hentai", "comedy", "Romance"]),
-    ["Comedy", "Hentai"],
+    ["Comedy", "Romance"],
   );
+  assert.deepEqual(recommendationGenres(["Hentai"]), []);
 });
 
-test("recommendations require every selected genre, not a single loose match", () => {
+test("recommendations omit adult Hentai titles and require every remaining selected genre", () => {
   const comedyOnly = anime(1, ["Comedy", "Drama"]);
   const naruto = anime(2, ["Action", "Adventure", "Comedy"], 100);
   const comedyHentai = anime(3, ["Comedy", "Hentai"]);
   const watched = anime(4, ["Comedy", "Hentai"]);
+  const adultFlagged = { ...anime(5, ["Comedy"]), isAdult: true };
 
   const results = filterAndRankRecommendations(
-    [[comedyOnly, naruto, watched], [comedyHentai, comedyOnly]],
+    [[comedyOnly, naruto, watched, adultFlagged], [comedyHentai, comedyOnly]],
     ["Comedy", "Hentai"],
     [4],
   );
 
-  assert.deepEqual(results.map((item) => item.id), [3]);
+  assert.deepEqual(results.map((item) => item.id), [2, 1]);
 });

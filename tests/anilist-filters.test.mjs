@@ -45,29 +45,25 @@ test('trending tag filters combine with airing and format filters', async t => {
   await fetchTrending({ genre: 'Isekai', status: 'RELEASING', format: 'TV', perPage: 24 });
 });
 
-test('Hentai genre browsing uses the adult genre only when explicitly selected', async t => {
+test('legacy Hentai category URLs cannot query adult media', async t => {
   mockAniList(t, ({ query, variables }) => {
     assert.match(query, /genre: \$genre/);
-    assert.doesNotMatch(query, /tag: \$tag/);
-    assert.match(query, /isAdult: true/);
+    assert.match(query, /isAdult: false/);
     assert.equal(variables.genre, 'Hentai');
-    assert.equal(variables.tag, undefined);
   });
   await searchAnime({ genre: 'Hentai', type: 'ANIME' });
 });
 
-test('Hentai text searches stay in the explicitly adult category', async t => {
+test('adult titles stay excluded from text searches too', async t => {
   mockAniList(t, ({ query, variables }) => {
     assert.match(query, /search: \$search/);
-    assert.match(query, /genre: \$genre/);
-    assert.match(query, /isAdult: true/);
+    assert.match(query, /isAdult: false/);
     assert.equal(variables.search, 'sample');
-    assert.equal(variables.genre, 'Hentai');
   });
-  await searchAnime({ q: 'sample', genre: 'Hentai', type: 'ANIME' });
+  await searchAnime({ q: 'sample', type: 'ANIME' });
 });
 
-test('search results expose the adult classification for UI gating', async t => {
+test('search results expose the adult classification for filtering', async t => {
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
   globalThis.fetch = async (_url, options) => {
@@ -95,12 +91,11 @@ test('recommendation fallback fetches only the watched anime genre fields', asyn
   assert.deepEqual(await fetchAnimeGenres(123), ['Comedy', 'Hentai']);
 });
 
-test('text searches include 18+ titles while filter-only browsing stays SFW', async t => {
+test('text searches and filter-only browsing both exclude adult media', async t => {
   mockAniList(t, ({ query, variables }) => {
     assert.match(query, /search: \$search/);
     assert.match(query, /sort: SEARCH_MATCH/);
-    assert.match(query, /\bisAdult\b/);
-    assert.doesNotMatch(query, /media\([^)]*isAdult\s*:/);
+    assert.match(query, /isAdult: false/);
     assert.equal(variables.search, 'overflow');
   });
   await searchAnime({ q: 'overflow', type: 'ANIME' });
