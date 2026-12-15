@@ -25,7 +25,8 @@
 
 - “Plan to Watch” is available on upcoming cards, anime and movie detail pages, and catalog cards. It works without signing in.
 - Local titles are stored under `animeastral-watchlist-v1`. IDs are namespaced by catalog; anime ID 1 and movie ID 1 cannot overwrite each other.
-- `/watchlist` combines local anime/movie/TV saves and signed-in AniList anime plans. Existing AniList plans remain managed through Profile; they are not silently overwritten by browser saves.
+- When signed in, using “Plan to Watch” on an anime also adds it to AniList with PLANNING status so it appears in Profile > My List. If AniList is unavailable, the browser save remains and can be synced again from the title card.
+- `/watchlist` combines local anime/movie/TV saves and signed-in AniList anime plans. Existing AniList entries in other statuses are not changed by a browser save.
 - Local saves can be marked Planning, Watching, or Completed, and removed. Released planned titles are highlighted.
 - Release metadata is checked only for the visible page (12 titles), uses a lightweight AniList query, and can be refreshed with “Check releases again”.
 - Local saves are device/browser-specific, not a cloud account or background notification system. Storage permission/quota failures are shown to users, and changes synchronize between tabs.
