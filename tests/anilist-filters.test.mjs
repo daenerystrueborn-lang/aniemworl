@@ -45,6 +45,15 @@ test('trending tag filters combine with airing and format filters', async t => {
   await fetchTrending({ genre: 'Isekai', status: 'RELEASING', format: 'TV', perPage: 24 });
 });
 
+test('Hentai genre browsing uses the adult tag only when explicitly selected', async t => {
+  mockAniList(t, ({ query, variables }) => {
+    assert.match(query, /tag: \$tag/);
+    assert.match(query, /isAdult: true/);
+    assert.equal(variables.tag, 'Hentai');
+  });
+  await searchAnime({ genre: 'Hentai', type: 'ANIME' });
+});
+
 test('text searches include 18+ titles while filter-only browsing stays SFW', async t => {
   mockAniList(t, ({ query, variables }) => {
     assert.match(query, /search: \$search/);

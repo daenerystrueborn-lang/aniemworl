@@ -9,10 +9,10 @@ function anime(id, genres, score = 80) {
   return { id, title: `Anime ${id}`, genres, score };
 }
 
-test("recommendation genres skip hentai and keep distinct discovery genres", () => {
+test("recommendation genres include hentai and deduplicate categories", () => {
   assert.deepEqual(
     recommendationGenres(["Comedy", "Hentai", "comedy", "Romance"]),
-    ["Comedy", "Romance"],
+    ["Comedy", "Hentai"],
   );
 });
 

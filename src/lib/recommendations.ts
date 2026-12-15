@@ -1,15 +1,10 @@
 import type { AnimeMedia } from "./anilist.ts";
 
-// Hentai is a content rating/category, not a useful safe discovery genre.
-// Keep the recommendation rows suitable for general browsing and use the
-// non-explicit genres attached to the watched title instead.
-const EXCLUDED_RECOMMENDATION_GENRES = new Set(["hentai"]);
-
 export function recommendationGenres(genres: string[]): string[] {
   const seen = new Set<string>();
   return genres.filter((genre) => {
     const normalized = genre.trim().toLocaleLowerCase();
-    if (!normalized || EXCLUDED_RECOMMENDATION_GENRES.has(normalized) || seen.has(normalized)) return false;
+    if (!normalized || seen.has(normalized)) return false;
     seen.add(normalized);
     return true;
   }).slice(0, 2);
