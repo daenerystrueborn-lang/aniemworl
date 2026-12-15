@@ -527,14 +527,14 @@ export default function HomePage() {
           <section>
             <h2 className="text-base sm:text-lg font-bold text-foreground mb-3 sm:mb-4">Browse by Genre</h2>
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-3">
-              {(["Action", "Fantasy", "Romance", "Horror", "Sci-Fi", "Mystery", "Slice of Life", "Sports", "Historical", "Psychological", "Mecha", "Isekai"] as const).map((g, idx) => (
+              {(["Action", "Fantasy", "Romance", "Horror", "Sci-Fi", "Mystery", "Slice of Life", "Sports", "Historical", "Psychological", "Mecha", "Isekai", "Hentai"] as const).map((g, idx) => (
                 <BlurFade key={g} delay={idx * 30} inView>
                   <button
                     onClick={() => navigate(`/anime?genre=${encodeURIComponent(g)}`)}
                     className="w-full flex flex-col items-center justify-center gap-2 px-2 py-4 rounded-2xl border border-border bg-card text-muted-foreground hover:text-foreground hover:border-accent/40 hover:bg-muted hover:shadow-lg hover:shadow-accent/5 hover:-translate-y-1 active:scale-95 transition-all duration-200"
                   >
                     {GenreIcons[g] ?? <Film className="w-6 h-6" />}
-                    <span className="text-[10px] sm:text-xs font-semibold text-center leading-tight">{g}</span>
+                    <span className="text-[10px] sm:text-xs font-semibold text-center leading-tight">{g === "Hentai" ? "Hentai (18+)" : g}</span>
                   </button>
                 </BlurFade>
               ))}

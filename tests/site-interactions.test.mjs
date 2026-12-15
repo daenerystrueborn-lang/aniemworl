@@ -541,7 +541,7 @@ test("Hentai browse results are returned but blurred until sign-in and 18+ confi
       media: [{
         id: 99,
         isAdult: true,
-        title: { english: "Adult anime title" },
+        title: { english: "Overflow" },
         genres: ["Hentai"],
         format: "OVA",
         status: "FINISHED",
@@ -555,8 +555,48 @@ test("Hentai browse results are returned but blurred until sign-in and 18+ confi
   assert.equal(new URLSearchParams(location.search).get("genre"), "Hentai");
   assert.match(document.body.textContent, /18\+ content/);
   assert.match(document.body.textContent, /Sign in with AniList/);
-  assert.match(document.body.textContent, /Adult anime title/);
+  assert.match(document.body.textContent, /Overflow/);
   assert.equal(document.querySelector('[aria-hidden="true"]')?.classList.contains("blur-xl"), true);
+});
+
+test("the 18+ confirmation uses the requested two-step warning before unblurring", async () => {
+  localStorage.setItem("animeastral_anilist_token", "test-token");
+  globalThis.fetch = async (_raw, options = {}) => {
+    const body = options.body ? JSON.parse(options.body) : null;
+    const query = body?.query || "";
+    if (query.includes("Viewer"))
+      return Response.json({ data: { Viewer: { id: 808, name: "AdultTester", statistics: {} } } });
+    if (query.includes("MediaListCollection"))
+      return Response.json({ data: { anime: { lists: [] }, manga: { lists: [] } } });
+    assert.match(query, /isAdult: true/);
+    return Response.json({ data: { Page: {
+      pageInfo: { hasNextPage: false },
+      media: [{
+        id: 99,
+        isAdult: true,
+        title: { english: "Overflow" },
+        genres: ["Hentai"],
+        format: "OVA",
+        status: "FINISHED",
+        startDate: { year: 2020 },
+      }],
+    } } });
+  };
+  history.replaceState({}, "", "/anime?genre=Hentai");
+  await show("anime");
+  await flush(100);
+  await flush();
+  assert.match(document.body.textContent, /I am 18 or older/);
+  await click([...document.querySelectorAll("button")].find((button) => button.textContent.includes("I am 18 or older")));
+  assert.match(document.body.textContent, /Are you sure/);
+  await click([...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "Yes"));
+  assert.match(document.body.textContent, /NOO PLS/);
+  assert.match(document.body.textContent, /Well, I warned you/);
+  await click([...document.querySelectorAll("button")].find((button) => button.textContent.includes("Yes, continue")));
+  await flush();
+  assert.equal(localStorage.getItem("animeastral-adult-consent:808"), "true");
+  assert.equal(document.querySelector('[aria-hidden="true"].blur-xl'), null);
+  assert.match(document.body.textContent, /Overflow/);
 });
 
 test("direct Hentai genre details stay blurred behind the sign-in and age-confirmation gate", async () => {
@@ -1149,6 +1189,7 @@ test("the home page includes the latest releases row", async () => {
   await flush();
   assert.match(document.body.textContent, /Latest Releases/);
   assert.match(document.body.textContent, /Home Row Anime/);
+  assert.ok(document.querySelector('button[aria-label="Hentai (18+)"]') || [...document.querySelectorAll("button")].some((button) => button.textContent.includes("Hentai (18+)")));
 });
 
 test("Server 1 failure tries verified AniFam backups and allows switching web players", async () => {
