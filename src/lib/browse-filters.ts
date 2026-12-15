@@ -70,7 +70,6 @@ export const TAG_GENRES = new Set([
   "Girls Love",
   "Gourmet",
   "Historical",
-  "Hentai",
   "Isekai",
   "Iyashikei",
   "Kaiju",

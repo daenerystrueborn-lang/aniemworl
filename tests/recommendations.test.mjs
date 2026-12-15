@@ -16,17 +16,17 @@ test("recommendation genres include hentai and deduplicate categories", () => {
   );
 });
 
-test("recommendations only include candidates that actually match selected genres", () => {
-  const comedy = anime(1, ["Comedy", "Drama"]);
-  const romcom = anime(2, ["Comedy", "Romance"]);
-  const action = anime(3, ["Action", "Adventure"], 100);
-  const watched = anime(4, ["Comedy"]);
+test("recommendations require every selected genre, not a single loose match", () => {
+  const comedyOnly = anime(1, ["Comedy", "Drama"]);
+  const naruto = anime(2, ["Action", "Adventure", "Comedy"], 100);
+  const comedyHentai = anime(3, ["Comedy", "Hentai"]);
+  const watched = anime(4, ["Comedy", "Hentai"]);
 
   const results = filterAndRankRecommendations(
-    [[comedy, action, watched], [romcom, comedy]],
-    ["Comedy", "Romance"],
+    [[comedyOnly, naruto, watched], [comedyHentai, comedyOnly]],
+    ["Comedy", "Hentai"],
     [4],
   );
 
-  assert.deepEqual(results.map((item) => item.id), [2, 1]);
+  assert.deepEqual(results.map((item) => item.id), [3]);
 });
