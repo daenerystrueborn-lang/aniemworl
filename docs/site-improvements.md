@@ -11,6 +11,7 @@
 ## Browsing and search
 
 - Anime and Wiki URLs preserve search, genre/tag, year, season, release status, format, minimum rating, episode-count range, sort order, and page. Wiki additionally preserves anime/manga type.
+- Wiki loads continuously: the next page is fetched as the end of the grid scrolls into view (or with **Load more titles**), duplicating nothing between pages, until AniList reports no further pages and the grid says “End of results · N titles”. A failed next page shows a retry instead of an endless spinner.
 - Browse lists AniList genres plus popular tags (Isekai, Mecha, Villainess, …); tag categories are sent as `tag`, everything else as `genre`. Season and episode-count filters apply to anime only.
 - Genre and tag chips on an anime or manga detail page open Browse with that filter applied (`/anime?genre=…`, `/anime?tag=…`).
 - Movies & TV have the matching controls: format (movies/TV shows), genre, release year, minimum rating, release schedule, and sort order. TV-only genres (Kids, News, Reality, Soap, Talk) simply leave movies out of that listing.
@@ -41,7 +42,7 @@
 - Subtitle preference selects the requested language when available, then falls back. “Off” disables selectable tracks; it cannot remove subtitles burned into the video.
 - Server 1 retry clears cached lookup failures before re-enabling requests, preventing immediate re-failover. Existing automatic fallback remains in place.
 - Third-party iframe players control their own playback position, quality, and subtitles. The site cannot inspect their cross-origin video state. Embed load timeouts, retries, and a user-operated “Playback not working?” action are provided, without treating iframe load as proof that its video works.
-- Third-party players run under our own player shell (`ShieldedEmbed`). They are sandboxed without `allow-top-navigation` or `allow-popups`, so a source cannot replace the page or open ad tabs even by itself. A transparent **ad shield** sits over the frame and owns every click, so an ad overlay cannot act on a stray tap; “Unlock controls” frees the player controls for 20 seconds and the shield re-arms automatically. The preference is saved per browser, and “load it without the shield” exists only as a manual escape hatch for a source that refuses to start.
+- Third-party players run under our own player shell (`ShieldedEmbed`). A transparent **ad shield** sits over the frame and owns every click, so an ad overlay never receives the user gesture it needs to open a page or a popup; “Unlock controls” frees the player controls for 20 seconds and the shield re-arms automatically. The preference is saved per browser. The frame is deliberately **not** sandboxed: sources such as megaplay detect `sandbox` and refuse to play (“Sandboxed our player is not allowed”), so the click shield — not the attribute — provides the protection.
 - Server 1 remains our own native HLS player (resume, subtitles, quality, skip intro, auto next). The shield is only for sources that have to be embedded; the watch page offers “Use Server 1 (our own player)” from inside the shield.
 
 ## Performance and accessibility

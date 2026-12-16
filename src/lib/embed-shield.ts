@@ -1,15 +1,17 @@
 /**
  * Third-party players (Server 2, AniFam web sources, movie/TV embeds) run in an
- * iframe we do not control. Two things keep them from taking visitors away:
+ * iframe we do not control.
  *
- * 1. `sandbox` — without these permissions the browser itself refuses to let
- *    the iframe navigate the top page or open popup ad tabs, even if its own
- *    script tries. Playback keeps working because scripts, its own origin,
- *    forms and presentation are all still allowed.
- * 2. The ad shield in `ShieldedEmbed` — a transparent layer over the frame that
- *    swallows clicks, so ad overlays inside the player cannot act on a stray
- *    tap. Visitors can unlock the player controls for a short window when the
- *    stream needs a click to start, and the shield re-arms by itself.
+ * The ad shield in `ShieldedEmbed` is what keeps them from taking visitors
+ * away: it is a transparent layer over the frame that swallows every click, so
+ * an ad overlay never receives the user gesture it needs to open a page or a
+ * popup. Visitors can unlock the player controls for a short window when the
+ * stream needs a click to start, and the shield re-arms by itself.
+ *
+ * The frame is deliberately **not** sandboxed. Several sources (megaplay and
+ * others) detect `sandbox` and refuse to play at all, which turned into a black
+ * player with an "Sandboxed our player is not allowed" notice. The click shield
+ * gives the same protection without breaking playback.
  */
 
 export const EMBED_SHIELD_KEY = "animeastral-embed-shield-v1";
@@ -18,12 +20,11 @@ export const EMBED_SHIELD_KEY = "animeastral-embed-shield-v1";
 export const EMBED_UNLOCK_MS = 20_000;
 
 /**
- * No `allow-top-navigation`, no `allow-popups`, no
- * `allow-top-navigation-by-user-activation`: those are exactly what ad pages
- * use to replace the site you are looking at.
+ * Permissions the embed may use. It still cannot open windows or navigate the
+ * top page without a real user gesture, and the shield never lets one through.
  */
-export const EMBED_SANDBOX =
-  "allow-scripts allow-same-origin allow-presentation allow-forms";
+export const EMBED_ALLOW =
+  "autoplay; fullscreen; picture-in-picture; encrypted-media";
 
 export function parseEmbedShield(raw: string | null): boolean {
   return raw !== "off";

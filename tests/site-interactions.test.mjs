@@ -107,6 +107,7 @@ await build({
     import UpdateBanner from './src/components/UpdateBanner';
     import NavBar from './src/components/NavBar';
     import Wiki from './src/pages/wiki-detail';
+    import WikiBrowse from './src/pages/wiki';
     import Rankings from './src/pages/rankings';
     import Tv from './src/pages/tv-detail';
     import Home from './src/pages/home';
@@ -125,8 +126,8 @@ await build({
       return <><input aria-label="Filter probe" value={input} onChange={e => setInput(e.target.value)} /><button onClick={() => update({ genre: '' })}>Clear genre</button><output>{JSON.stringify(filters)}</output></>;
     }
     export function mount(name, props = {}, cached = []) {
-      const Component = { save: SaveTitleButton, watchlist: Watchlist, anime: Anime, movies: Movies, playback: MoviePlayback, player: MiruPlayer, filters: Filters, nav: NavBar, wiki: Wiki, rankings: Rankings, routes: RouterInner, boundary: BoundaryProbe, watch: WatchPage, tv: Tv, home: Home, latest: Latest, shield: ShieldedEmbed, update: UpdateBanner }[name];
-      const route = { wiki: "/wiki/:id", watch: "/watch/:id", tv: "/tv/:id", movies: "/movies", home: "/" }[name] || "/anime";
+      const Component = { save: SaveTitleButton, watchlist: Watchlist, anime: Anime, movies: Movies, playback: MoviePlayback, player: MiruPlayer, filters: Filters, nav: NavBar, wiki: Wiki, rankings: Rankings, routes: RouterInner, boundary: BoundaryProbe, watch: WatchPage, tv: Tv, home: Home, latest: Latest, shield: ShieldedEmbed, update: UpdateBanner, wikibrowse: WikiBrowse }[name];
+      const route = { wiki: "/wiki/:id", wikibrowse: "/wiki", watch: "/watch/:id", tv: "/tv/:id", movies: "/movies", home: "/" }[name] || "/anime";
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0, gcTime: Infinity, refetchOnWindowFocus: false } } });
       for (const [key, data] of cached) client.setQueryData(key, data);
       const root = createRoot(document.getElementById('root'));
@@ -1309,10 +1310,10 @@ test("third-party players sit behind our own shield and cannot navigate the page
   await show("shield", { src, title: "Server 2, episode 1" });
   const frame = document.querySelector("iframe");
   assert.equal(frame.getAttribute("src"), src);
-  const sandbox = frame.getAttribute("sandbox") || "";
-  assert.match(sandbox, /allow-scripts/);
-  assert.doesNotMatch(sandbox, /allow-top-navigation/);
-  assert.doesNotMatch(sandbox, /allow-popups/);
+  // Sources detect `sandbox` and refuse to play (megaplay says so outright),
+  // so the shield — not the attribute — is what owns the clicks.
+  assert.equal(frame.getAttribute("sandbox"), null);
+  assert.match(frame.getAttribute("allow") || "", /autoplay/);
 
   // The shield owns the clicks, so an ad overlay inside the frame never sees them.
   const shield = document.querySelector('[data-testid="embed-shield"]');
@@ -1371,4 +1372,71 @@ test("no update notice appears while the running build is still the live one", a
   await show("update");
   await flush(50);
   assert.doesNotMatch(document.body.textContent, /newer version/);
+});
+
+test("Wiki keeps loading titles page after page until the filters run out", async () => {
+  history.replaceState({}, "", "/wiki?genre=Action");
+  const requestedPages = [];
+  const pageOf = (page) =>
+    Array.from({ length: 24 }, (_, index) => ({
+      id: page * 100 + index,
+      isAdult: false,
+      title: { english: `Action title ${page}-${index}`, romaji: null, native: null },
+      coverImage: { large: "" },
+      bannerImage: null,
+      genres: ["Action"],
+      averageScore: 80,
+      format: "TV",
+      episodes: 12,
+      seasonYear: 2020,
+      startDate: { year: 2020, month: 1, day: 1 },
+      status: "FINISHED",
+      description: "",
+      popularity: 10,
+    }));
+  globalThis.fetch = async (_raw, options = {}) => {
+    const body = options.body ? JSON.parse(options.body) : {};
+    if (String(body.query).includes("characters(sort")) {
+      return Response.json({ data: { Page: { characters: [] } } });
+    }
+    const page = Number(body.variables?.page ?? 1);
+    requestedPages.push(page);
+    return Response.json({
+      data: { Page: { media: pageOf(page), pageInfo: { hasNextPage: page < 3 } } },
+    });
+  };
+
+  await show("wikibrowse");
+  await flush(120);
+  await flush();
+  assert.equal(document.querySelectorAll('a[href^="/wiki/"]').length, 24, "first page renders");
+  assert.match(document.body.textContent, /24 titles loaded/);
+
+  const loadMore = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent.trim() === "Load more titles",
+  );
+  assert.ok(loadMore, "the grid offers the next page instead of stopping");
+
+  await click(loadMore);
+  await flush(120);
+  await flush();
+  assert.equal(document.querySelectorAll('a[href^="/wiki/"]').length, 48, "the next page stacks on");
+  assert.deepEqual([...new Set(requestedPages)], [1, 2]);
+
+  await click(
+    [...document.querySelectorAll("button")].find(
+      (button) => button.textContent.trim() === "Load more titles",
+    ),
+  );
+  await flush(120);
+  await flush();
+  assert.equal(document.querySelectorAll('a[href^="/wiki/"]').length, 72);
+  assert.match(document.body.textContent, /End of results/);
+  assert.equal(
+    [...document.querySelectorAll("button")].some(
+      (button) => button.textContent.trim() === "Load more titles",
+    ),
+    false,
+    "no further pages are offered once AniList says there are none",
+  );
 });
