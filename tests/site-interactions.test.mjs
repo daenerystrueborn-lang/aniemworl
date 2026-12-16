@@ -1313,14 +1313,14 @@ test("the watch page still renders when a detail response omits titles, studios 
   assert.match(document.body.textContent, /Unknown Anime/);
   assert.equal(document.querySelector('a[href="/wiki/14719"]') !== null, true);
   assert.equal(document.querySelectorAll("#watch-season").length, 0);
-  // No titles at all means VidSrc cannot look anything up, but VidPlus keys off
-  // the AniList id we already have, so Server 1 stays and switches source
-  // instead of dropping the episode to Server 4.
+  // No titles at all means VidSrc cannot look anything up, but the AniList
+  // sources need only the id we already have, so Server 1 stays and switches
+  // source instead of dropping the episode to Server 4.
   assert.equal(document.querySelector("#watch-source").value, "vidsrc");
-  assert.equal(document.querySelector("#embed-source").value, "vidplus");
-  assert.match(
+  assert.equal(document.querySelector("#embed-source").value, "vidbox");
+  assert.equal(
     document.querySelector("iframe").getAttribute("src"),
-    /^https:\/\/player\.vidplus\.to\/embed\/anime\/14719\/1\?dub=false/,
+    "https://vidbox.ac/watch/anime/14719?ep=1",
   );
 });
 
