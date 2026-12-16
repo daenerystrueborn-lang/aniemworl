@@ -1,0 +1,126 @@
+import { Loader2, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { resolveExtraStream } from "@/lib/anizone";
+
+// Server 3: plays a resolved HLS link directly in a native <video>, so there is
+// no iframe, no ad script and nothing to click through. Anything unexpected
+// (no match, upstream blocked, manifest 4xx) falls back to Server 2, which
+// always has a working embed.
+export default function AniZonePlayer({
+  animeId,
+  episodeNumber,
+  titles,
+  onFailure,
+}: {
+  animeId: string;
+  episodeNumber: number;
+  titles: string[];
+  onFailure: (message: string) => void;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const failure = useRef(onFailure);
+  failure.current = onFailure;
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<"loading" | "playing" | "error">("loading");
+  const [message, setMessage] = useState("");
+  const [source, setSource] = useState("");
+  const titlesKey = titles.join("|");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let hls: import("hls.js").default | undefined;
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    let settled = false;
+
+    setStatus("loading");
+    setMessage("");
+    setSource("");
+
+    const fail = (reason: string) => {
+      if (settled || controller.signal.aborted) return;
+      settled = true;
+      if (watchdog) clearTimeout(watchdog);
+      hls?.destroy();
+      setStatus("error");
+      setMessage(reason);
+      failure.current(reason);
+    };
+
+    const run = async () => {
+      try {
+        const stream = await resolveExtraStream({
+          titles: titlesKey.split("|").filter(Boolean),
+          episode: episodeNumber,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        const element = video.current;
+        if (!element) return;
+        setSource(stream.title ? `${stream.provider} · ${stream.title}` : stream.provider);
+
+        // A manifest that never produces a frame is the failure mode we care
+        // about most, so start the clock before attaching.
+        watchdog = setTimeout(() => fail("This source did not start in time"), 25000);
+        element.addEventListener(
+          "loadeddata",
+          () => {
+            if (watchdog) clearTimeout(watchdog);
+            if (!settled) setStatus("playing");
+          },
+          { once: true },
+        );
+        element.addEventListener("error", () => fail("This source stopped responding"), { once: true });
+
+        const { default: Hls } = await import("hls.js");
+        if (Hls.isSupported()) {
+          hls = new Hls({ maxBufferLength: 30, enableWorker: true });
+          hls.on(Hls.Events.ERROR, (_event, data) => {
+            if (data.fatal) fail("This source stopped responding");
+          });
+          hls.loadSource(stream.url);
+          hls.attachMedia(element);
+        } else if (element.canPlayType("application/vnd.apple.mpegurl")) {
+          element.src = stream.url;
+        } else {
+          fail("This browser cannot play HLS video");
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        fail(error instanceof Error ? error.message : "Could not load Server 3");
+      }
+    };
+
+    void run();
+    return () => {
+      controller.abort();
+      if (watchdog) clearTimeout(watchdog);
+      hls?.destroy();
+    };
+  }, [animeId, episodeNumber, titlesKey, attempt]);
+
+  return (
+    <div className="space-y-2">
+      <div className="relative">
+        <video ref={video} controls playsInline className="w-full aspect-video bg-black rounded-xl" />
+        {status === "loading" && (
+          <div className="absolute inset-0 grid place-items-center pointer-events-none">
+            <span className="flex items-center gap-2 text-xs text-white/85">
+              <Loader2 className="w-4 h-4 animate-spin" /> Loading Server 3…
+            </span>
+          </div>
+        )}
+      </div>
+      {status === "error" && (
+        <p role="alert" className="text-xs text-red-400">
+          {message}{" "}
+          <button type="button" onClick={() => setAttempt((value) => value + 1)} className="underline inline-flex items-center gap-1">
+            <RotateCcw className="w-3 h-3" /> Try Server 3 again
+          </button>
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Server 3 streams the video directly, so it has no ads and no iframe.{source ? ` Source: ${source}.` : ""}
+      </p>
+    </div>
+  );
+}

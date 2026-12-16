@@ -219,3 +219,61 @@ ever needs to understand one contract.
 Domain churn is normal for all of these (each site lists several mirrors), so
 treat every hostname as configuration, not a constant, and keep one fallback
 domain per provider in `.env`.
+
+---
+
+## 6. Implemented: Server 3
+
+The first source from this research is now wired up end to end. It is
+**AniZone primary, AnimeParadise fallback**, resolved server-side so the browser
+never touches either origin.
+
+| Piece | File |
+| --- | --- |
+| Resolver (Vercel function + dev middleware) | `api/stream.js` |
+| Browser client | `src/lib/anizone.ts` |
+| Player (native HLS, no iframe) | `src/components/AniZonePlayer.tsx` |
+| Server picker entry | `src/pages/watch.tsx` → `Server 3` |
+| CLI verification | `scripts/probe-stream.mjs` |
+| Tests (13) | `tests/server3.test.mjs` |
+
+### Contract
+
+```
+GET /api/stream?titles=<a|b|c>&ep=<n>&provider=auto|anizone|paradise
+
+200 { ok: true, provider: "anizone", url: "https://…/master.m3u8",
+      chapters: "https://…/chapters.vtt" | null, title: "…", slug: "…",
+      episode: 1, tried: [] }
+
+502 { ok: false, error: "No source returned a stream for this episode",
+      tried: [ { provider: "anizone", reason: "challenge" },
+               { provider: "paradise", reason: "no-match" } ] }
+```
+
+`reason` is the diagnostic: `search-fetch failed`, `challenge` (Cloudflare),
+`no-match`, `no-stream`, `no-episode`, `action-http-4xx`. That is what makes a
+blocked source obvious instead of looking like a broken player.
+
+### Behaviour in the app
+
+- Choosing **Server 3** asks the resolver for the episode, then plays the
+  returned `.m3u8` through hls.js in a plain `<video>`. No iframe, no ad script,
+  no click shield.
+- Anything unexpected — no match, upstream blocked, manifest stalls for 25 s —
+  shows the reason and switches to **Server 2**, which always has an embed.
+- Only `https` URLs are accepted, so an upstream cannot downgrade the page.
+
+### How to verify against the live sites
+
+This sandbox has no route to those hosts, so use a machine that does:
+
+```
+node scripts/probe-stream.mjs "Fool Night" 1
+node scripts/probe-stream.mjs "One Piece" 3 anizone
+npm run dev      # then open the app and pick Server 3
+```
+
+If AniZone reports `challenge` from a datacenter IP, that source needs a
+Cloudflare pass (the same constraint recorded for Gotaku), and AnimeParadise or
+the existing Server 2 carries playback meanwhile.
