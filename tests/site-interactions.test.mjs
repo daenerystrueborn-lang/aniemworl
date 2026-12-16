@@ -103,6 +103,7 @@ await build({
     import MoviePlayback from './src/components/MoviePlayback';
     import MiruPlayer from './src/components/MiruPlayer';
     import WatchPage from './src/pages/watch';
+    import ShieldedEmbed from './src/components/ShieldedEmbed';
     import NavBar from './src/components/NavBar';
     import Wiki from './src/pages/wiki-detail';
     import Rankings from './src/pages/rankings';
@@ -123,7 +124,7 @@ await build({
       return <><input aria-label="Filter probe" value={input} onChange={e => setInput(e.target.value)} /><button onClick={() => update({ genre: '' })}>Clear genre</button><output>{JSON.stringify(filters)}</output></>;
     }
     export function mount(name, props = {}, cached = []) {
-      const Component = { save: SaveTitleButton, watchlist: Watchlist, anime: Anime, movies: Movies, playback: MoviePlayback, player: MiruPlayer, filters: Filters, nav: NavBar, wiki: Wiki, rankings: Rankings, routes: RouterInner, boundary: BoundaryProbe, watch: WatchPage, tv: Tv, home: Home, latest: Latest }[name];
+      const Component = { save: SaveTitleButton, watchlist: Watchlist, anime: Anime, movies: Movies, playback: MoviePlayback, player: MiruPlayer, filters: Filters, nav: NavBar, wiki: Wiki, rankings: Rankings, routes: RouterInner, boundary: BoundaryProbe, watch: WatchPage, tv: Tv, home: Home, latest: Latest, shield: ShieldedEmbed }[name];
       const route = { wiki: "/wiki/:id", watch: "/watch/:id", tv: "/tv/:id", movies: "/movies", home: "/" }[name] || "/anime";
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0, gcTime: Infinity, refetchOnWindowFocus: false } } });
       for (const [key, data] of cached) client.setQueryData(key, data);
@@ -1296,4 +1297,49 @@ test("the watch page still renders when a detail response omits titles, studios 
   assert.equal(document.querySelector('a[href="/wiki/14719"]') !== null, true);
   assert.equal(document.querySelectorAll("#watch-season").length, 0);
   assert.equal(document.querySelector("#watch-source").value, "mirudl");
+});
+
+test("third-party players sit behind our own shield and cannot navigate the page", async () => {
+  const src = "https://megaplay.buzz/stream/ani/14719/1/sub";
+  await show("shield", { src, title: "Server 2, episode 1" });
+  const frame = document.querySelector("iframe");
+  assert.equal(frame.getAttribute("src"), src);
+  const sandbox = frame.getAttribute("sandbox") || "";
+  assert.match(sandbox, /allow-scripts/);
+  assert.doesNotMatch(sandbox, /allow-top-navigation/);
+  assert.doesNotMatch(sandbox, /allow-popups/);
+
+  // The shield owns the clicks, so an ad overlay inside the frame never sees them.
+  const shield = document.querySelector('[data-testid="embed-shield"]');
+  assert.ok(shield, "the click shield covers the embed");
+  await click(shield);
+  assert.match(document.body.textContent, /Clicks are blocked here/);
+  assert.ok(document.querySelector('[data-testid="embed-shield"]'), "a blocked click does not unlock the frame");
+
+  await click(
+    [...document.querySelectorAll("button")].find((button) =>
+      button.textContent.startsWith("Unlock controls for"),
+    ),
+  );
+  assert.equal(document.querySelector('[data-testid="embed-shield"]'), null);
+  assert.match(document.body.textContent, /Controls unlocked/);
+
+  await click(
+    [...document.querySelectorAll("button")].find(
+      (button) => button.textContent === "Lock now",
+    ),
+  );
+  assert.ok(document.querySelector('[data-testid="embed-shield"]'), "the shield re-arms on demand");
+});
+
+test("the ad shield can be switched off and remembers the choice", async () => {
+  await show("shield", { src: "https://example.test/embed", title: "Embed" });
+  const toggle = [...document.querySelectorAll("button")].find((button) =>
+    button.textContent.startsWith("Ad shield"),
+  );
+  assert.equal(toggle.getAttribute("aria-pressed"), "true");
+  await click(toggle);
+  assert.equal(document.querySelector('[data-testid="embed-shield"]'), null);
+  assert.equal(localStorage.getItem("animeastral-embed-shield-v1"), "off");
+  assert.match(document.body.textContent, /Ad shield is off/);
 });
