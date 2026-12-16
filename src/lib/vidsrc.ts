@@ -16,6 +16,12 @@ const TMDB_BASE = "https://api.themoviedb.org/3";
 /** Any of these serve identical content; mirrors are useful when one is blocked. */
 export const VIDSRC_HOSTS = ["vidsrc.tw", "vidsrc.sh", "vidsrc.icu"] as const;
 
+/**
+ * VidPlus is the AniList-native sibling of VidSrc, so an anime needs no TMDB
+ * lookup at all. Documented at https://github.com/vidbox1/vidplus
+ */
+export const VIDPLUS_HOSTS = ["player.vidplus.to", "vidplus.to"] as const;
+
 export interface VidSrcTarget {
   tmdbId: number;
   mediaType: "movie" | "tv";
@@ -67,6 +73,17 @@ export function buildVidSrcUrl(host: string, target: VidSrcTarget): string {
   const base = `https://${name}/embed/tv/${target.tmdbId}`;
   if (!target.season || !target.episode) return `${base}?autonext=1`;
   return `${base}/${target.season}/${target.episode}?autonext=1`;
+}
+
+/**
+ * AniList-keyed embed: /embed/anime/{anilistId}/{episode}?dub=true|false
+ * Unlike VidSrc this never needs a TMDB match, which is why it is the fallback
+ * whenever a title has no TMDB equivalent.
+ */
+export function buildVidPlusUrl(host: string, anilistId: number, episode: number, dub: boolean): string {
+  const name = host.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const params = new URLSearchParams({ dub: dub ? "true" : "false", autoplay: "true", autonext: "true" });
+  return `https://${name}/embed/anime/${anilistId}/${episode}?${params.toString()}`;
 }
 
 async function tmdb(path: string, params: Record<string, string> = {}): Promise<any> {

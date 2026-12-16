@@ -15,7 +15,7 @@ import EpisodeDownload from "@/components/EpisodeDownload";
 import MiruPlayer from "@/components/MiruPlayer";
 import AniFamFallback from "@/components/AniFamFallback";
 import AniZonePlayer from "@/components/AniZonePlayer";
-import VidSrcPlayer from "@/components/VidSrcPlayer";
+import EmbedServerPlayer from "@/components/EmbedServerPlayer";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { exactMiruMatch, getMiruEpisodes, searchMiruTitles, normalizeTitle, type MiruTitle } from "@/lib/mirudl";
 import { exactTitleCandidates } from "@/lib/title-matching";
@@ -572,7 +572,7 @@ export default function WatchPage() {
             </div>
             {failoverMessage && <p role="status" className="text-xs text-muted-foreground">{failoverMessage} <button onClick={() => changeServer("mirudl")} className="text-accent underline">Retry Server 2</button></p>}
             {playerMode === "vidsrc" ? (
-              <VidSrcPlayer key={`vidsrc-${id}`} animeId={id} titles={titles} episodeNumber={currentEp} mediaType={vidSrcMediaType} onFailure={(message) => { setFailoverMessage(`${message}. Switched to Server 4`); setPlayerMode("original"); }} />
+              <EmbedServerPlayer key={`vidsrc-${id}-${track}`} animeId={id} titles={titles} episodeNumber={currentEp} mediaType={vidSrcMediaType} track={track} onFailure={(message) => { setFailoverMessage(`${message}. Switched to Server 4`); setPlayerMode("original"); }} />
             ) : playerMode === "mirudl" ? (
               <>
                 {matching && <p className="text-xs text-muted-foreground">Finding this anime on Server 1...</p>}

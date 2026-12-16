@@ -354,7 +354,45 @@ enforce that), so Server 3 reads "Alternate" rather than the provider's name.
 
 ### Tests
 
-`tests/vidsrc.test.mjs` (7) covers season parsing, the ambiguity rule, embed URL
-shapes, TMDB scoring, and every failure message. Server-agnostic UI tests were
-updated for the new default: the picker is driven through a `pickServer` helper,
-and a partial detail response (no titles) now hands off to Server 4.
+`tests/vidsrc.test.mjs` (8) covers season parsing, the ambiguity rule, embed URL
+shapes for both hosts, TMDB scoring, and every failure message. Server-agnostic UI
+tests were updated for the new default: the picker is driven through a `pickServer`
+helper, and a partial detail response (no titles) now switches Server 1 to VidPlus
+instead of handing off to Server 4.
+
+## 8. VidBox / VidPlus
+
+VidBox (`vidbox.ac`) and VidPlus (`player.vidplus.to`) are the same project — the
+site is the browse front end, the player is the embed. What we learned probing
+them (2026-12):
+
+- **VidBox has no anime route.** Its content pages are TMDB-keyed only:
+  `/movie/{tmdbId}` and `/tv/{tmdbId}`. There is no `/anime/{id}` page and
+  `/tv/{id}/{s}/{e}` 404s (episodes are resolved client-side). Anime reaches it
+  through the *player's* AniList route, not the site.
+- **AniList-native embed exists and needs no lookup:**
+  `https://player.vidplus.to/embed/anime/{anilistId}/{episode}?dub={true|false}`
+  (documented in `github.com/vidbox1/vidplus`). Movie/TV forms take a TMDB id.
+  Useful because our own AniList id is already in the URL bar — VidSrc needs a
+  TMDB search first, this does not.
+- **Every player/embed route refused our probes** (`player.vidplus.to/embed/...`,
+  `player.vidplus.to/`, `vidplus.to/embed/...`, `vidbox.ac/embed/...`) while plain
+  content pages returned 200. The documented API is from the project's README, not
+  from a response we managed to see, so treat playback as *unconfirmed until a real
+  browser loads it* — the same trap the §6 chain fell into.
+- Availability is per title: `/tv/{id}` shows "Waiting for release" when no HD
+  source exists, so a dead-looking frame may just mean that show is not carried.
+
+Adopted as an **opt-in source inside Server 1**, not a new server number:
+
+| Source | Key | Needs lookup | Scope |
+| --- | --- | --- | --- |
+| VidSrc (default) | TMDB id | yes (`findVidSrcTarget`) | movies, TV, anime |
+| VidPlus | AniList id | **no** | anime only (TV) |
+
+Server 1 gained a `#embed-source` picker next to `#embed-mirror`. VidPlus is
+hidden for movie entries and auto-selected when VidSrc cannot match a title at
+all — an episode with no titles used to drop to Server 4, now it stays on Server 1
+because VidPlus only needs the AniList id. If a mirror renders blank on a title
+that should be available, switch Source or Mirror before assuming the server is
+gone: we cannot detect a cross-origin blank frame from our page.

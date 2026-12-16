@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildVidPlusUrl,
   buildVidSrcUrl,
   findVidSrcTarget,
   parseSeasonFromTitle,
   pickSeasonForEpisode,
   pickTmdbMatch,
+  VIDPLUS_HOSTS,
   VIDSRC_HOSTS,
 } from '../src/lib/vidsrc.ts';
 
@@ -110,4 +112,19 @@ test('missing titles and missing matches fail with a readable reason', async (t)
 
   globalThis.fetch = async () => { throw new Error('offline'); };
   await assert.rejects(() => findVidSrcTarget({ titles: ['Anything'], episode: 1, mediaType: 'tv' }), /Could not reach TMDB/);
+});
+
+test('VidPlus builds an AniList-keyed url with no lookup involved', () => {
+  assert.equal(
+    buildVidPlusUrl('player.vidplus.to', 21, 3, false),
+    'https://player.vidplus.to/embed/anime/21/3?dub=false&autoplay=true&autonext=true',
+  );
+  assert.equal(
+    buildVidPlusUrl('https://vidplus.to/some/path', 21, 1, true),
+    'https://vidplus.to/embed/anime/21/1?dub=true&autoplay=true&autonext=true',
+  );
+  assert.equal(VIDPLUS_HOSTS[0], 'player.vidplus.to');
+  for (const host of VIDPLUS_HOSTS) {
+    assert.match(buildVidPlusUrl(host, 1, 1, false), /^https:\/\/[a-z.]+\/embed\/anime\/1\/1\?/);
+  }
 });

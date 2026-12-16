@@ -1313,9 +1313,15 @@ test("the watch page still renders when a detail response omits titles, studios 
   assert.match(document.body.textContent, /Unknown Anime/);
   assert.equal(document.querySelector('a[href="/wiki/14719"]') !== null, true);
   assert.equal(document.querySelectorAll("#watch-season").length, 0);
-  // No titles at all means VidSrc cannot match, so it hands the episode to
-  // Server 4 instead of leaving a dead player on screen.
-  assert.equal(document.querySelector("#watch-source").value, "original");
+  // No titles at all means VidSrc cannot look anything up, but VidPlus keys off
+  // the AniList id we already have, so Server 1 stays and switches source
+  // instead of dropping the episode to Server 4.
+  assert.equal(document.querySelector("#watch-source").value, "vidsrc");
+  assert.equal(document.querySelector("#embed-source").value, "vidplus");
+  assert.match(
+    document.querySelector("iframe").getAttribute("src"),
+    /^https:\/\/player\.vidplus\.to\/embed\/anime\/14719\/1\?dub=false/,
+  );
 });
 
 test("third-party players sit behind our own shield and cannot navigate the page", async () => {
