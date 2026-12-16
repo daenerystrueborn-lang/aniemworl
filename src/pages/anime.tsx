@@ -39,8 +39,8 @@ export default function AnimePage() {
       <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-bold">Browse Anime</h1>
         <p className="text-sm text-muted-foreground mt-2">
-          Find anime series and anime movies. Filters are saved in the URL so
-          you can share this view.
+          Find anime series and anime movies Filters are saved in the URL so
+          you can share this view
         </p>
         <label className="block text-sm mt-5 max-w-md">
           Search anime
@@ -93,7 +93,7 @@ export default function AnimePage() {
           </div>
         ) : isError ? (
           <div role="alert" className="py-12 text-muted-foreground">
-            Could not load anime.{" "}
+            Could not load anime{" "}
             <button
               onClick={() => void refetch()}
               className="text-accent underline"
@@ -103,7 +103,7 @@ export default function AnimePage() {
           </div>
         ) : !visibleItems.length ? (
           <p className="py-12 text-muted-foreground">
-            No anime match these filters. Try clearing a filter.
+            No anime match these filters Try clearing a filter
           </p>
         ) : (
           <>

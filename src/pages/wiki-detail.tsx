@@ -127,14 +127,14 @@ function CharacterModal({ charId, onClose }: { charId: number; onClose: () => vo
     <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }} className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 block" aria-describedby="character-description" hideClose>
         <DialogTitle className="sr-only">{data?.name.full || "Character details"}</DialogTitle>
-        <DialogDescription id="character-description" className="sr-only">Character biography and appearances from AniList.</DialogDescription>
+        <DialogDescription id="character-description" className="sr-only">Character biography and appearances from AniList</DialogDescription>
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
             <Loader2 className="w-7 h-7 animate-spin text-muted-foreground" />
           </div>
         ) : !data ? (
           <div className="flex items-center justify-center h-64 text-sm text-muted-foreground">
-            Failed to load character.
+            Failed to load character
           </div>
         ) : (
           <>
@@ -318,7 +318,7 @@ export default function WikiDetailPage() {
   if (isError || !data) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
-        <p className="text-muted-foreground">Could not load this title.</p>
+        <p className="text-muted-foreground">Could not load this title</p>
         <Link href="/wiki" className="text-accent text-sm hover:underline">← Back to Wiki</Link>
       </div>
     );
@@ -335,7 +335,7 @@ export default function WikiDetailPage() {
               <div>
                 <h1 className="text-2xl font-bold">{data.title.display}</h1>
                 <p className="mt-2 text-sm text-muted-foreground">18+ title · {data.genres.join(" · ")}</p>
-                <p className="mt-4 text-sm text-muted-foreground">Title details and playback are blurred until you sign in and confirm you are 18 or older.</p>
+                <p className="mt-4 text-sm text-muted-foreground">Title details and playback are blurred until you sign in and confirm you are 18 or older</p>
               </div>
             </div>
           </article>
@@ -361,7 +361,7 @@ export default function WikiDetailPage() {
         <div className="rounded-lg border border-border bg-muted p-2 text-center">
           <p className="text-xs font-semibold text-accent">Coming soon</p>
           <p className="text-[11px] text-muted-foreground mt-1">{formatReleaseDate(data.startDate, data.year)}</p>
-          <p className="text-[10px] text-muted-foreground mt-1">Watching unlocks after official release.</p>
+          <p className="text-[10px] text-muted-foreground mt-1">Watching unlocks after official release</p>
         </div>
       ) : (
         <Link
@@ -422,7 +422,7 @@ export default function WikiDetailPage() {
               <p className="text-sm text-muted-foreground mb-3 break-words">{data.title.romaji}</p>
             )}
 
-            {!isRead && <div className="mb-3"><AvailabilityBadge state={animeReleaseState(data)} /><p className="text-xs text-muted-foreground mt-1">Official release does not guarantee a stream is available.</p></div>}
+            {!isRead && <div className="mb-3"><AvailabilityBadge state={animeReleaseState(data)} /><p className="text-xs text-muted-foreground mt-1">Official release does not guarantee a stream is available</p></div>}
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3 mb-4">
               {data.score && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/15 border border-accent/30 text-accent text-sm font-bold">
@@ -499,7 +499,7 @@ export default function WikiDetailPage() {
         <section className="mb-10">
           <h2 className="text-base font-bold text-foreground mb-3">Synopsis</h2>
           <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-            {data.description?.trim() || "No description is available from AniList yet."}
+            {data.description?.trim() || "No description is available from AniList yet"}
           </p>
         </section>
 
@@ -535,7 +535,7 @@ export default function WikiDetailPage() {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">No character information is available from AniList yet.</p>
+            <p className="text-sm text-muted-foreground">No character information is available from AniList yet</p>
           )}
         </section>
 

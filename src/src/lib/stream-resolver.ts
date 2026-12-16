@@ -182,7 +182,7 @@ export async function resolveStreamUrl(
   if (fallback) return fallback;
 
   throw new Error(
-    "Stream URL not found in embed page. " +
-    "The player embed may have changed its format. Please open an issue."
+    "Stream URL not found in embed page " +
+    "The player embed may have changed its format Please open an issue"
   );
 }

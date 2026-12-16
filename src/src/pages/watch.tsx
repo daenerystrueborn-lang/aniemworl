@@ -381,7 +381,7 @@ export default function WatchPage() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
         <AlertCircle className="w-10 h-10 text-destructive" />
-        <p className="text-muted-foreground">Could not load anime.</p>
+        <p className="text-muted-foreground">Could not load anime</p>
         <Link href="/" className="text-accent text-sm hover:underline">← Home</Link>
       </div>
     );
@@ -506,8 +506,8 @@ export default function WatchPage() {
               <div className="h-full bg-card border border-border rounded-lg flex items-center justify-center">
                 <div className="text-center px-4">
                   <AlertCircle className="w-7 h-7 text-muted-foreground mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">No episode list available.</p>
-                  <p className="text-xs text-muted-foreground mt-1">Use the player controls to navigate.</p>
+                  <p className="text-sm text-muted-foreground">No episode list available</p>
+                  <p className="text-xs text-muted-foreground mt-1">Use the player controls to navigate</p>
                 </div>
               </div>
             ) : (

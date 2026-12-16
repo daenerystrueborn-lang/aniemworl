@@ -102,7 +102,7 @@ export default function RankingsPage() {
       <div className="max-w-5xl mx-auto px-3 sm:px-6 pt-16 pb-20">
         <div className="mb-5 pt-4">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-0.5">Rankings</h1>
-          <p className="text-sm text-muted-foreground">Top-rated anime and anime movies. Live-action movies are in the Movies catalog.</p>
+          <p className="text-sm text-muted-foreground">Top-rated anime and anime movies Live-action movies are in the Movies catalog</p>
         </div>
 
         {/* Filter bar — scrollable on mobile */}
@@ -160,8 +160,8 @@ export default function RankingsPage() {
           <div className="flex items-center justify-center h-64">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
-        ) : isError ? (<div role="alert" className="py-12 text-sm text-muted-foreground">Could not load rankings. <button onClick={() => void refetch()} className="text-accent underline">Try again</button></div>) : items.length === 0 ? (
-          <div className="text-center text-muted-foreground py-20 text-sm">No results for this filter combination.</div>
+        ) : isError ? (<div role="alert" className="py-12 text-sm text-muted-foreground">Could not load rankings <button onClick={() => void refetch()} className="text-accent underline">Try again</button></div>) : items.length === 0 ? (
+          <div className="text-center text-muted-foreground py-20 text-sm">No results for this filter combination</div>
         ) : (
           <div className="border border-border rounded-xl overflow-hidden">
             {/* Header */}

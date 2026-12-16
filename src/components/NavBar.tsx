@@ -141,7 +141,7 @@ function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
               return (
                 <button
                   key={s.id}
-                  aria-label={blurredAdult ? "18+ anime result. Select to open the age gate." : `Open ${s.title}`}
+                  aria-label={blurredAdult ? "18+ anime result Select to open the age gate" : `Open ${s.title}`}
                   onMouseDown={e => e.preventDefault()}
                   onClick={() => handleSelect(s.id)}
                   onKeyDown={e => { if (e.key === "Escape") { setOpen(false); containerRef.current?.querySelector("input")?.focus(); } }}

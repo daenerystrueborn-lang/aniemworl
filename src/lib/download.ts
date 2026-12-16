@@ -14,18 +14,18 @@ export interface DownloadProgress {
 
 function playlistLines(text: string): string[] {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((line) => line.trim());
-  if (lines[0] !== "#EXTM3U") throw new Error("The source did not return a valid video playlist.");
+  if (lines[0] !== "#EXTM3U") throw new Error("The source did not return a valid video playlist");
   return lines;
 }
 
 async function getResponse(url: string, signal?: AbortSignal): Promise<Response> {
   try {
     const response = await fetch(url, { signal });
-    if (!response.ok) throw new Error(`The video source returned HTTP ${response.status}.`);
+    if (!response.ok) throw new Error(`The video source returned HTTP ${response.status}`);
     return response;
   } catch (error) {
     if (signal?.aborted) throw new DOMException("Download cancelled", "AbortError");
-    if (error instanceof TypeError) throw new Error("The video source blocked browser access. This episode cannot be downloaded without a compatible server.");
+    if (error instanceof TypeError) throw new Error("The video source blocked browser access This episode cannot be downloaded without a compatible server");
     throw error;
   }
 }
@@ -33,7 +33,7 @@ async function getResponse(url: string, signal?: AbortSignal): Promise<Response>
 export async function fetchQualities(url: string, signal?: AbortSignal): Promise<QualityOption[]> {
   const lines = playlistLines(await (await getResponse(url, signal)).text());
   if (lines.some((line) => line.startsWith("#EXT-X-SESSION-KEY:") && !/(?:^|,)METHOD=NONE(?:,|$)/.test(line.slice(19)))) {
-    throw new Error("Encrypted video downloads are not supported in the browser.");
+    throw new Error("Encrypted video downloads are not supported in the browser");
   }
   const variants: QualityOption[] = [];
   let pending: string | null = null;
@@ -57,31 +57,31 @@ export async function fetchQualities(url: string, signal?: AbortSignal): Promise
     }
   }
   if (lines.some((line) => line.startsWith("#EXT-X-STREAM-INF:"))) {
-    if (!variants.length) throw new Error("No downloadable quality is available. Separate audio tracks are not supported in the browser.");
+    if (!variants.length) throw new Error("No downloadable quality is available Separate audio tracks are not supported in the browser");
     return variants.sort((a, b) => b.bandwidth - a.bandwidth);
   }
   if (lines.some((line) => line.startsWith("#EXTINF:"))) return [{ label: "Available quality", url, bandwidth: 0 }];
-  throw new Error("No downloadable video was found in this playlist.");
+  throw new Error("No downloadable video was found in this playlist");
 }
 
 export function parseMediaPlaylist(text: string, baseUrl: string): { initUrl: string | null; segments: string[] } {
   const lines = playlistLines(text);
-  if (!lines.includes("#EXT-X-ENDLIST")) throw new Error("Live or incomplete playlists cannot be downloaded.");
+  if (!lines.includes("#EXT-X-ENDLIST")) throw new Error("Live or incomplete playlists cannot be downloaded");
   let initUrl: string | null = null;
   const segments: string[] = [];
   for (const line of lines) {
-    if (line.startsWith("#EXT-X-KEY:") && !/(?:^|,)METHOD=NONE(?:,|$)/.test(line.slice(11))) throw new Error("Encrypted video downloads are not supported in the browser.");
-    if (line.startsWith("#EXT-X-BYTERANGE:") || line.startsWith("#EXT-X-DISCONTINUITY") || line.startsWith("#EXT-X-GAP")) throw new Error("This video uses a playlist format that cannot be safely downloaded in the browser.");
+    if (line.startsWith("#EXT-X-KEY:") && !/(?:^|,)METHOD=NONE(?:,|$)/.test(line.slice(11))) throw new Error("Encrypted video downloads are not supported in the browser");
+    if (line.startsWith("#EXT-X-BYTERANGE:") || line.startsWith("#EXT-X-DISCONTINUITY") || line.startsWith("#EXT-X-GAP")) throw new Error("This video uses a playlist format that cannot be safely downloaded in the browser");
     if (line.startsWith("#EXT-X-MAP:")) {
-      if (initUrl || segments.length || line.includes("BYTERANGE=")) throw new Error("This video uses an unsupported initialization format.");
+      if (initUrl || segments.length || line.includes("BYTERANGE=")) throw new Error("This video uses an unsupported initialization format");
       const uri = /(?:^|,)URI="([^"]+)"/.exec(line.slice(11))?.[1];
-      if (!uri) throw new Error("The video initialization segment is missing.");
+      if (!uri) throw new Error("The video initialization segment is missing");
       initUrl = new URL(uri, baseUrl).href;
     } else if (line && !line.startsWith("#")) {
       segments.push(new URL(line, baseUrl).href);
     }
   }
-  if (!segments.length) throw new Error("No video segments were found.");
+  if (!segments.length) throw new Error("No video segments were found");
   return { initUrl, segments };
 }
 
@@ -96,7 +96,7 @@ export function unwrapSegment(data: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBu
   for (let i = 0; i + 376 < Math.min(data.length, 65536); i++) {
     if (data[i] === 0x47 && data[i + 188] === 0x47 && data[i + 376] === 0x47) return data.subarray(i);
   }
-  throw new Error("The video source returned an unsupported image segment.");
+  throw new Error("The video source returned an unsupported image segment");
 }
 
 export async function downloadHls(
@@ -117,7 +117,7 @@ export async function downloadHls(
         try {
           const response = await getResponse(url, controller.signal);
           const bytes = new Uint8Array(await response.arrayBuffer());
-          if (!bytes.length) throw new Error("The video source returned an empty segment.");
+          if (!bytes.length) throw new Error("The video source returned an empty segment");
           return bytes;
         } catch (error) {
           if (controller.signal.aborted || attempt >= 2 || !(error instanceof Error) || !/HTTP (429|5\d\d)/.test(error.message)) throw error;
@@ -132,7 +132,7 @@ export async function downloadHls(
     const parts: Uint8Array<ArrayBuffer>[] = new Array(segments.length);
     const init = initUrl ? await getBytes(initUrl) : null;
     if (init && (init.length < 8 || !["ftyp", "moov", "free"].includes(String.fromCharCode(...init.subarray(4, 8))))) {
-      throw new Error("The video initialization segment is not a supported MP4 file.");
+      throw new Error("The video initialization segment is not a supported MP4 file");
     }
     let next = 0, done = 0, bytes = init?.byteLength ?? 0;
     const start = performance.now();
@@ -143,13 +143,13 @@ export async function downloadHls(
         const segment = initUrl ? data : unwrapSegment(data);
         if (initUrl) {
           const box = segment.length >= 8 ? String.fromCharCode(...segment.subarray(4, 8)) : "";
-          if (!["styp", "moof", "sidx", "emsg", "prft", "free"].includes(box)) throw new Error("The source returned an invalid MP4 segment.");
+          if (!["styp", "moof", "sidx", "emsg", "prft", "free"].includes(box)) throw new Error("The source returned an invalid MP4 segment");
         } else if (segment.length < 377 || segment[0] !== 0x47 || segment[188] !== 0x47 || segment[376] !== 0x47) {
-          throw new Error("The source returned an invalid or unsupported video segment.");
+          throw new Error("The source returned an invalid or unsupported video segment");
         }
         parts[index] = segment;
         bytes += segment.byteLength;
-        if (bytes > 1024 * 1024 * 1024) throw new Error("This download is too large for browser memory. A download server is needed.");
+        if (bytes > 1024 * 1024 * 1024) throw new Error("This download is too large for browser memory A download server is needed");
         done++;
         onProgress({ percent: Math.floor(done * 100 / segments.length), done, total: segments.length, bytesPerSecond: Math.round(bytes / Math.max((performance.now() - start) / 1000, 0.1)) });
       }

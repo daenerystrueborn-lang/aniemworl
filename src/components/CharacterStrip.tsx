@@ -54,13 +54,13 @@ function CharacterModal({ id, onClose }: { id: number; onClose: () => void }) {
     <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }} className="max-w-2xl max-h-[85vh] overflow-y-auto p-0 block" aria-describedby="strip-character-description" hideClose>
         <DialogTitle className="sr-only">{c?.name.full || "Character details"}</DialogTitle>
-        <DialogDescription id="strip-character-description" className="sr-only">Character biography and appearances.</DialogDescription>
+        <DialogDescription id="strip-character-description" className="sr-only">Character biography and appearances</DialogDescription>
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
         ) : !c ? (
-          <p role="alert" className="p-8 text-sm text-muted-foreground">Could not load character. <button onClick={() => void refetch()} className="underline">Try again</button></p>
+          <p role="alert" className="p-8 text-sm text-muted-foreground">Could not load character <button onClick={() => void refetch()} className="underline">Try again</button></p>
         ) : (
           <div>
             <div className="relative">
@@ -164,7 +164,7 @@ export default function CharacterStrip() {
     );
   }
 
-  if (isError) return <p role="alert" className="text-xs text-muted-foreground py-4">Could not load characters. <button onClick={() => void refetch()} className="underline">Try again</button></p>;
+  if (isError) return <p role="alert" className="text-xs text-muted-foreground py-4">Could not load characters <button onClick={() => void refetch()} className="underline">Try again</button></p>;
   if (!characters.length) return null;
 
   return (

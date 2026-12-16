@@ -37,5 +37,5 @@ export async function resolveStreamUrl(
       signal?.removeEventListener("abort", abort);
     }
   }
-  throw new Error("Could not find a downloadable stream. The source or its browser-access proxy may be unavailable.");
+  throw new Error("Could not find a downloadable stream The source or its browser-access proxy may be unavailable");
 }

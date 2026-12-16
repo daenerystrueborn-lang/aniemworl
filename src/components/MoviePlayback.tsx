@@ -36,7 +36,7 @@ export default function MoviePlayback({
   if (isError || !movie)
     return (
       <div role="alert" className="p-8 text-sm text-muted-foreground">
-        <p>Could not verify this movie’s release. Playback is unavailable.</p>
+        <p>Could not verify this movie’s release Playback is unavailable</p>
         <button
           onClick={() => void refetch()}
           className="text-accent underline mt-3"
@@ -54,7 +54,7 @@ export default function MoviePlayback({
         />
         <p>Not available to watch yet</p>
         <p>Release: {formatReleaseDate(movie.releaseDate)}</p>
-        <p>Official release and stream availability are checked separately.</p>
+        <p>Official release and stream availability are checked separately</p>
       </div>
     );
   return <EmbedPlayer key={imdbId} src={movieEmbedUrl(movie.imdbId!)} title={title} />;

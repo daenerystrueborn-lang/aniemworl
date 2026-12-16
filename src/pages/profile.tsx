@@ -112,8 +112,8 @@ function WatchlistSection({ entries, onRemove }: { entries: WatchlistEntry[]; on
     return (
       <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
         <Layers className="w-10 h-10 text-muted-foreground/20" />
-        <p className="text-sm text-muted-foreground">Your watchlist is empty.</p>
-        <p className="text-xs text-muted-foreground/60">Browse anime or wiki pages and add titles using the list button.</p>
+        <p className="text-sm text-muted-foreground">Your watchlist is empty</p>
+        <p className="text-xs text-muted-foreground/60">Browse anime or wiki pages and add titles using the list button</p>
         <Link href="/anime" className="mt-2 px-5 py-2 rounded-xl bg-accent text-accent-foreground text-xs font-bold hover:bg-accent/90 transition-all hover:scale-105">
           Browse Anime
         </Link>
@@ -154,7 +154,7 @@ function WatchlistSection({ entries, onRemove }: { entries: WatchlistEntry[]; on
           <WatchlistCard key={`${e.type}-${e.mediaId}`} entry={e} onRemove={onRemove} />
         ))}
         {filtered.length === 0 && (
-          <p className="text-xs text-muted-foreground text-center py-8">No titles match this filter.</p>
+          <p className="text-xs text-muted-foreground text-center py-8">No titles match this filter</p>
         )}
       </div>
     </div>
@@ -206,7 +206,7 @@ export default function ProfilePage() {
           <div>
             <h1 className="text-2xl font-bold text-foreground mb-2">Sign in with AniList</h1>
             <p className="text-muted-foreground text-sm leading-relaxed max-w-md">
-              Log in with your AniList account to sync your watchlist, track your anime progress, and access your profile across all your devices, completely free.
+              Log in with your AniList account to sync your watchlist, track your anime progress, and access your profile across all your devices, completely free
             </p>
           </div>
           <button
@@ -225,9 +225,9 @@ export default function ProfilePage() {
           {/* Feature cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full mt-4">
             {[
-              { icon: <Tv className="w-5 h-5 text-accent" />, title: "Watchlist", desc: "Track what you're watching, completed, and planning." },
-              { icon: <BarChart3 className="w-5 h-5 text-accent" />, title: "Statistics", desc: "See your total episodes watched, chapters read, and more." },
-              { icon: <Star className="w-5 h-5 text-accent" />, title: "Sync with AniList", desc: "Your progress syncs directly to your AniList profile." },
+              { icon: <Tv className="w-5 h-5 text-accent" />, title: "Watchlist", desc: "Track what you're watching, completed, and planning" },
+              { icon: <BarChart3 className="w-5 h-5 text-accent" />, title: "Statistics", desc: "See your total episodes watched, chapters read, and more" },
+              { icon: <Star className="w-5 h-5 text-accent" />, title: "Sync with AniList", desc: "Your progress syncs directly to your AniList profile" },
             ].map(({ icon, title, desc }) => (
               <div key={title} className="bg-card border border-border rounded-2xl p-5 flex flex-col items-center text-center gap-2">
                 <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center">{icon}</div>

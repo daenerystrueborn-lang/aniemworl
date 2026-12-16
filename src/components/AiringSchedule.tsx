@@ -91,7 +91,7 @@ function DaySchedule({ date }: { date: Date }) {
     return (
       <div className="flex flex-col items-center justify-center h-32 text-muted-foreground gap-2">
         <Tv className="w-6 h-6 text-muted-foreground/30" />
-        <p className="text-xs">No airing anime found for this day.</p>
+        <p className="text-xs">No airing anime found for this day</p>
       </div>
     );
   }
