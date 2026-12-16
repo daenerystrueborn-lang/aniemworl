@@ -1264,3 +1264,36 @@ test("Server 1 failure tries verified AniFam backups and allows switching web pl
   await flush(100);
   assert.equal(document.querySelector('iframe[title^="Alternate player"]').src, "https://player.example/2");
 });
+
+test("the watch page still renders when a detail response omits titles, studios or genres", async () => {
+  history.replaceState({}, "", "/watch/14719");
+  // Upstream can answer with partial data (or a cached null). None of it should
+  // turn into the generic "This page could not load" render failure.
+  const partial = {
+    id: 14719,
+    malId: null,
+    title: {},
+    status: "FINISHED",
+    format: "TV",
+    episodes: 2,
+    relations: [],
+    description: "",
+    cover: "",
+    banner: "",
+    startDate: null,
+  };
+  globalThis.fetch = async (raw) => {
+    throw new Error(`Unexpected request: ${raw}`);
+  };
+  await show("watch", {}, [
+    [["wiki-detail", "14719"], partial],
+    [["anime-seasons", "14719"], null],
+  ]);
+  await flush(80);
+  await flush();
+  assert.doesNotMatch(document.body.textContent, /This page could not load/);
+  assert.match(document.body.textContent, /Unknown Anime/);
+  assert.equal(document.querySelector('a[href="/wiki/14719"]') !== null, true);
+  assert.equal(document.querySelectorAll("#watch-season").length, 0);
+  assert.equal(document.querySelector("#watch-source").value, "mirudl");
+});
