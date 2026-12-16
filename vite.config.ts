@@ -22,8 +22,46 @@ function versionFile() {
   };
 }
 
+// `npm run dev` has no Vercel functions, and the /api proxy below points at the
+// Railway backend, which does not own this route. Mount the real Server 3
+// handler locally so it can be exercised before deploying.
+function server3DevApi() {
+  return {
+    name: "animeastral-server3-dev-api",
+    apply: "serve" as const,
+    configureServer(server: { middlewares: { use: (path: string, handler: unknown) => void } }) {
+      // Each specifier is a literal so the config bundler can resolve it;
+      // import(<variable>) would look next to the bundled config instead.
+      const mount = (
+        route: string,
+        load: () => Promise<{ default: (req: unknown, res: unknown) => unknown }>,
+      ) => {
+        server.middlewares.use(route, (req: unknown, res: unknown) => {
+          void (async () => {
+            const response = res as {
+              statusCode: number;
+              setHeader: (key: string, value: string) => void;
+              end: (body?: string) => void;
+            };
+            try {
+              const mod = await load();
+              await mod.default(req, response);
+            } catch {
+              response.statusCode = 500;
+              response.setHeader("Content-Type", "application/json");
+              response.end(JSON.stringify({ ok: false, error: "Server 3 resolver crashed" }));
+            }
+          })();
+        });
+      };
+      mount("/api/stream", () => import("./api/stream.js"));
+      mount("/api/hls", () => import("./api/hls.js"));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), versionFile()],
+  plugins: [react(), tailwindcss(), versionFile(), server3DevApi()],
   define: { "import.meta.env.VITE_BUILD_ID": JSON.stringify(BUILD_ID) },
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "src") },
