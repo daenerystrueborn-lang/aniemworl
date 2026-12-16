@@ -32,7 +32,7 @@ export function subtitleFiles(value: unknown, base: string): SubtitleFile[] {
 export function toWebVtt(input: string): string {
   const text = input.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
   if (/^WEBVTT(?:[ \t\n]|$)/.test(text)) return `${text}\n`;
-  if (!/\d{2}:\d{2}:\d{2},\d{3}\s+-->\s+\d{2}:\d{2}:\d{2},\d{3}/.test(text)) throw new Error("Unsupported subtitle format.");
+  if (!/\d{2}:\d{2}:\d{2},\d{3}\s+-->\s+\d{2}:\d{2}:\d{2},\d{3}/.test(text)) throw new Error("Unsupported subtitle format");
   return `WEBVTT\n\n${text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2")}\n`;
 }
 

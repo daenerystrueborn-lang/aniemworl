@@ -34,13 +34,13 @@ export default function AnticipatedReleases({ type }: { type: "anime" | "movies"
       <h2 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
         <Calendar className="w-4 h-4 text-accent" /> Most Anticipated {type === "anime" ? "Anime" : "Movies"}
       </h2>
-      <p className="text-xs text-muted-foreground mt-1 mb-4">Coming soon · Browse details now. Watching unlocks only after official release. Dates may change.</p>
+      <p className="text-xs text-muted-foreground mt-1 mb-4">Coming soon · Browse details now Watching unlocks only after official release Dates may change</p>
       {isLoading ? (
         <div role="status" className="flex items-center justify-center h-40 gap-2 text-sm text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" /> Loading upcoming releases…</div>
       ) : isError ? (
-        <div role="alert" className="py-8 text-sm text-muted-foreground">Could not load upcoming releases. <button onClick={() => void refetch()} className="text-accent hover:underline">Try again</button></div>
+        <div role="alert" className="py-8 text-sm text-muted-foreground">Could not load upcoming releases <button onClick={() => void refetch()} className="text-accent hover:underline">Try again</button></div>
       ) : items.length === 0 ? (
-        <p className="py-8 text-sm text-muted-foreground">No upcoming releases announced yet.</p>
+        <p className="py-8 text-sm text-muted-foreground">No upcoming releases announced yet</p>
       ) : (
         <div className="flex gap-2.5 sm:gap-3 overflow-x-auto pb-2 -mx-1 px-1">
           {items.map(item => (

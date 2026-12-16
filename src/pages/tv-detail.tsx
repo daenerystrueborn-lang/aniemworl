@@ -69,7 +69,7 @@ export default function TvDetailPage() {
         role="alert"
         className="min-h-screen flex flex-col items-center justify-center gap-4 text-muted-foreground"
       >
-        <p>Could not load this TV show.</p>
+        <p>Could not load this TV show</p>
         <button onClick={() => void refetch()} className="text-accent">
           Try again
         </button>
@@ -129,7 +129,7 @@ export default function TvDetailPage() {
               </div>
             )}
             <p className="text-sm text-muted-foreground mt-5 leading-relaxed">
-              {show.description || "Synopsis coming soon."}
+              {show.description || "Synopsis coming soon"}
             </p>
             <SaveTitleButton
               item={{
@@ -140,8 +140,8 @@ export default function TvDetailPage() {
               }}
             />
             <p className="text-xs text-muted-foreground mt-3">
-              Episodes unlock once their air date has passed. Streaming
-              availability depends on the source and is not guaranteed.
+              Episodes unlock once their air date has passed Streaming
+              availability depends on the source and is not guaranteed
             </p>
           </div>
         </div>
@@ -158,7 +158,7 @@ export default function TvDetailPage() {
               </div>
             ) : (
               <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
-                No verified playback source is available for this show.
+                No verified playback source is available for this show
               </div>
             )}
           </div>
@@ -168,7 +168,7 @@ export default function TvDetailPage() {
           <h2 className="text-base font-bold text-foreground mb-3">Episodes</h2>
           {seasons.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No season information is available yet.
+              No season information is available yet
             </p>
           ) : (
             <>
@@ -197,7 +197,7 @@ export default function TvDetailPage() {
                 </div>
               ) : episodesError ? (
                 <p role="alert" className="text-sm text-muted-foreground">
-                  Could not load this season.{" "}
+                  Could not load this season{" "}
                   <button
                     onClick={() => void refetchEpisodes()}
                     className="text-accent underline"
@@ -207,7 +207,7 @@ export default function TvDetailPage() {
                 </p>
               ) : episodes.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No episodes are listed for this season yet.
+                  No episodes are listed for this season yet
                 </p>
               ) : (
                 <div className="grid sm:grid-cols-2 gap-2">

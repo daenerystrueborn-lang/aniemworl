@@ -27,7 +27,7 @@ export default function WikiPage() {
       <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-16 pb-20">
         <div className="mb-5 pt-4">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-0.5">Wiki</h1>
-          <p className="text-sm text-muted-foreground">Search any title to explore full details, characters, and more.</p>
+          <p className="text-sm text-muted-foreground">Search any title to explore full details, characters, and more</p>
         </div>
 
         <CharacterStrip />
@@ -73,11 +73,11 @@ export default function WikiPage() {
           </div>
         ) : isError ? (
           <div role="alert" className="text-center text-muted-foreground py-16 text-sm">
-            <p>Could not load titles. Please try again.</p>
+            <p>Could not load titles Please try again</p>
             <button onClick={() => void refetch()} className="mt-3 text-accent hover:underline">Try again</button>
           </div>
         ) : !visibleItems.length ? (
-          <div className="text-center text-muted-foreground py-16 text-sm">No results found.</div>
+          <div className="text-center text-muted-foreground py-16 text-sm">No results found</div>
         ) : (
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
             {visibleItems.map((item) => (

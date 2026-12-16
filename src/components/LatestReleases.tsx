@@ -42,7 +42,7 @@ export default function LatestReleases() {
         </div>
       ) : isError ? (
         <p role="alert" className="text-sm text-muted-foreground">
-          Could not load the latest releases.{" "}
+          Could not load the latest releases{" "}
           <button
             onClick={() => void refetch()}
             className="text-accent hover:underline"
@@ -52,7 +52,7 @@ export default function LatestReleases() {
         </p>
       ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No episodes have aired in the last week.
+          No episodes have aired in the last week
         </p>
       ) : (
         <div className="flex gap-2.5 sm:gap-3 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-none">

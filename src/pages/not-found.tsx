@@ -27,7 +27,7 @@ export default function NotFound() {
       </h1>
       <p className="text-sm text-muted-foreground max-w-xs mb-8 leading-relaxed">
         Looks like this page got isekai'd to another world…
-        we couldn't bring it back.
+        we couldn't bring it back
       </p>
 
       {/* Buttons */}

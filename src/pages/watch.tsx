@@ -247,9 +247,9 @@ function IFramePlayer({ anilistId, episodeNumber, track, onTrackChange }: {
           onError={() => { if (timer.current) clearTimeout(timer.current); setLoading(false); setError(true); }}
         />
       </div>
-      <p className="text-xs text-muted-foreground">Embedded players manage their own resume, quality, and subtitle settings. Only the language preference carries over here.</p>
+      <p className="text-xs text-muted-foreground">Embedded players manage their own resume, quality, and subtitle settings Only the language preference carries over here</p>
       <button onClick={() => { setLoading(false); setError(true); }} className="text-xs text-muted-foreground underline">Playback not working?</button>
-      {error && <p role="alert" className="text-xs text-red-400">Stream unavailable: Server 2 did not load. <button type="button" className="underline" onClick={() => setAttempt((value) => value + 1)}>Try again</button> or choose Server 1.</p>}
+      {error && <p role="alert" className="text-xs text-red-400">Stream unavailable: Server 2 did not load <button type="button" className="underline" onClick={() => setAttempt((value) => value + 1)}>Try again</button> or choose Server 1</p>}
     </div>
   );
 }
@@ -344,7 +344,7 @@ export default function WatchPage() {
   }
   function openTitle(provider: MiruTitle, anilistId: number) {
     try { sessionStorage.setItem(`watch-title-${anilistId}`, JSON.stringify(provider)); }
-    catch { setTitleChoiceError("Could not save the title selection. Please enable session storage and try again."); return; }
+    catch { setTitleChoiceError("Could not save the title selection Please enable session storage and try again"); return; }
     const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     window.location.assign(`${base}/watch/${anilistId}?ep=1`);
   }
@@ -356,8 +356,8 @@ export default function WatchPage() {
       const matches = exactTitleCandidates(provider.title, candidates);
       if (matches.length === 1) openTitle(provider, matches[0].id);
       else if (candidates.length) setTitleChoice({ provider, candidates });
-      else setTitleChoiceError("No matching anime information found. Search for another title.");
-    } catch { setTitleChoiceError("Could not find anime information. Please try again."); }
+      else setTitleChoiceError("No matching anime information found Search for another title");
+    } catch { setTitleChoiceError("Could not find anime information Please try again"); }
     finally { setTitleChoiceLoading(false); }
   }
   const { data: miruEpisodes = [], isLoading: miruLoading, isError: miruError, status: miruStatus, isFetching: loadingMiruEpisodes, refetch: retryEpisodes } = useQuery({
@@ -399,7 +399,7 @@ export default function WatchPage() {
 
   const failover = useCallback((message: string) => {
     if (playerMode !== "mirudl") return;
-    setFailoverMessage(`${message} Trying alternate sources.`);
+    setFailoverMessage(`${message} Trying alternate sources`);
     setPlayerMode("anifam");
   }, [playerMode]);
 
@@ -472,7 +472,7 @@ export default function WatchPage() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
         <AlertCircle className="w-10 h-10 text-destructive" />
-        <p className="text-muted-foreground">Could not load anime.</p>
+        <p className="text-muted-foreground">Could not load anime</p>
         <Link href="/" className="text-accent text-sm hover:underline">← Home</Link>
       </div>
     );
@@ -489,7 +489,7 @@ export default function WatchPage() {
               <div>
                 <h1 className="text-2xl font-bold">{anime.title.display}</h1>
                 <p className="mt-2 text-sm text-muted-foreground">18+ title · {anime.genres.join(" · ")}</p>
-                <p className="mt-4 text-sm text-muted-foreground">Playback and title details are blurred until you sign in and confirm you are 18 or older.</p>
+                <p className="mt-4 text-sm text-muted-foreground">Playback and title details are blurred until you sign in and confirm you are 18 or older</p>
               </div>
             </div>
           </article>
@@ -508,7 +508,7 @@ export default function WatchPage() {
           <h1 className="text-xl font-bold text-foreground">{anime.title.display}</h1>
           <p className="mt-4 text-accent font-semibold">Not available to watch yet</p>
           <p className="mt-2 text-sm text-muted-foreground">Release: {formatReleaseDate(anime.startDate, anime.year)}</p>
-          <p className="mt-3 text-sm text-muted-foreground">Playback unlocks after the official release is confirmed. Scheduled dates may change.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Playback unlocks after the official release is confirmed Scheduled dates may change</p>
           <button onClick={() => void recheckRelease()} className="block mx-auto mt-4 text-sm text-accent underline">Recheck release status</button>
           <Link href={`/wiki/${anime.id}`} className="inline-block mt-5 text-sm text-accent hover:underline">View title details</Link>
         </div>
@@ -520,19 +520,19 @@ export default function WatchPage() {
 
   return (
     <div className="min-h-screen bg-background pt-16 pb-10">
-      <div className="max-w-7xl mx-auto px-4 py-2"><AvailabilityBadge state="released" /><p className="text-xs text-muted-foreground mt-1">Official release confirmed. Stream availability depends on the episode and source.</p></div>
+      <div className="max-w-7xl mx-auto px-4 py-2"><AvailabilityBadge state="released" /><p className="text-xs text-muted-foreground mt-1">Official release confirmed Stream availability depends on the episode and source</p></div>
       <Dialog open={downloadDialogEp !== null} onOpenChange={(open) => { if (!open) setDownloadDialogEp(null); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Download episode {downloadDialogEp}</DialogTitle>
-            <DialogDescription>The episode downloads in your browser. Keep this page open until it is ready to save.</DialogDescription>
+            <DialogDescription>The episode downloads in your browser Keep this page open until it is ready to save</DialogDescription>
           </DialogHeader>
           {downloadDialogEp !== null && (() => {
             const state = downloads.states[downloadDialogEp];
             return <div className="space-y-3 text-sm" role="status" aria-live="polite">
               <p>{state?.busy ? state.progress ? `Downloading: ${state.progress.percent}% (${state.progress.done}/${state.progress.total} segments) · ${formatSpeed(state.progress.bytesPerSecond)}` : "Preparing download..." : state?.message || "Preparing download..."}</p>
               {state?.busy && <><progress className="w-full h-2 accent-accent" value={state.progress?.percent || 0} max={100} /><button type="button" onClick={() => downloads.cancel(downloadDialogEp)} className="rounded-lg border border-border px-3 py-2">Cancel download</button></>}
-              <p className="text-xs text-muted-foreground">Your browser saves the file after the video finishes downloading. Separate subtitles may not be included.</p>
+              <p className="text-xs text-muted-foreground">Your browser saves the file after the video finishes downloading Separate subtitles may not be included</p>
             </div>;
           })()}
         </DialogContent>
@@ -564,10 +564,10 @@ export default function WatchPage() {
             {playerMode === "mirudl" ? (
               <>
                 {matching && <p className="text-xs text-muted-foreground">Finding this anime on Server 1...</p>}
-                {matchError && <p role="alert" className="text-xs text-red-400">Could not search Server 1. <button onClick={() => retryMatches()} className="underline">Retry</button></p>}
+                {matchError && <p role="alert" className="text-xs text-red-400">Could not search Server 1 <button onClick={() => retryMatches()} className="underline">Retry</button></p>}
                 {!matching && !matchError && !chosenMiru && (
                   <div className="bg-card border border-border rounded-xl p-3 space-y-2">
-                    <p className="text-xs text-muted-foreground">Select the matching title on Server 1 to avoid playing the wrong season.</p>
+                    <p className="text-xs text-muted-foreground">Select the matching title on Server 1 to avoid playing the wrong season</p>
                     <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (searchInput.trim()) { setTitleChoice(null); setTitleChoiceError(""); setChosenTitle(null); setManualSearch({ watchId: id, query: searchInput.trim() }); } }}>
                       <input aria-label="Search Server 1 titles" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search Server 1" className="bg-muted border border-border rounded px-2 py-1.5 text-xs text-foreground flex-1 min-w-0" />
                       <button className="bg-accent text-accent-foreground rounded px-3 py-1.5 text-xs">Search</button>
@@ -575,16 +575,16 @@ export default function WatchPage() {
                     {titleChoiceLoading && <p role="status" className="text-xs text-muted-foreground">Finding matching anime information...</p>}
                     {titleChoiceError && <p role="alert" className="text-xs text-red-400">{titleChoiceError}</p>}
                     {titleChoice && <div className="space-y-2"><p className="text-xs text-muted-foreground">Choose the matching anime information for {titleChoice.provider.title}:</p><div className="flex flex-wrap gap-2">{titleChoice.candidates.map((candidate) => <button key={candidate.id} type="button" onClick={() => openTitle(titleChoice.provider, candidate.id)} className="bg-muted border border-border rounded px-2 py-1.5 text-xs hover:border-accent">{candidate.titles[0]} {candidate.format} {candidate.year || ""}</button>)}</div></div>}
-                    {miruMatches.length ? <div className="flex flex-wrap gap-2">{miruMatches.slice(0, 20).map((item) => <button key={item.id} disabled={titleChoiceLoading} onClick={() => void selectTitle(item)} className="bg-muted border border-border rounded px-2 py-1.5 text-xs text-foreground hover:border-accent">{item.title}</button>)}</div> : <p className="text-xs text-muted-foreground">No matching titles found. Try another name or Server 2.</p>}
+                    {miruMatches.length ? <div className="flex flex-wrap gap-2">{miruMatches.slice(0, 20).map((item) => <button key={item.id} disabled={titleChoiceLoading} onClick={() => void selectTitle(item)} className="bg-muted border border-border rounded px-2 py-1.5 text-xs text-foreground hover:border-accent">{item.title}</button>)}</div> : <p className="text-xs text-muted-foreground">No matching titles found Try another name or Server 2</p>}
                   </div>
                 )}
                 {chosenMiru && <p className="text-xs text-muted-foreground">Server 1: {chosenMiru.title} <button onClick={() => { try { sessionStorage.removeItem(`watch-title-${id}`); } catch { /* optional storage */ } setTitleChoice(null); setTitleChoiceError(""); setChosenTitle(null); setManualSearch({ watchId: id, query: chosenMiru.title }); setSearchInput(chosenMiru.title); }} className="text-accent underline ml-1">Change</button></p>}
-                {miruError && <p role="alert" className="text-xs text-red-400">Could not load Server 1 episodes. <button onClick={() => retryEpisodes()} className="underline">Retry</button></p>}
+                {miruError && <p role="alert" className="text-xs text-red-400">Could not load Server 1 episodes <button onClick={() => retryEpisodes()} className="underline">Retry</button></p>}
                 <MiruPlayer key={id} animeId={id} malId={anime.malId} titles={titles} episodeId={currentMiru.length === 1 ? currentMiru[0].id : undefined} episodeNumber={currentEp} title={animeTitle} onPrev={handlePrev} onNext={handleNext} hasPrev={hasPrev} hasNext={hasNext} track={track} onTrackChange={setTrack} onFailure={failover} quality={quality} onQualityChange={setQuality} onDownload={() => openDownload(currentEp)} downloading={!!downloads.states[currentEp]?.busy} onCancelDownload={() => setDownloadDialogEp(currentEp)} />
               </>
             ) : (
               <>
-                {playerMode === "anifam" ? <><div className="flex items-center gap-2 text-xs"><label htmlFor="anifam-track">Language</label><select id="anifam-track" value={track} onChange={(e) => setTrack(e.target.value as "sub" | "dub")} className="bg-card border border-border rounded-lg px-3 py-2"><option value="sub">Sub</option><option value="dub">Dub</option></select></div><AniFamFallback key={`${id}-${currentEp}-${track}`} animeId={id} malId={anime.malId} titles={titles} episodeNumber={currentEp} track={track} onFailure={() => { setFailoverMessage("Alternate sources could not be loaded. Switched to Server 2."); setPlayerMode("original"); }} /></> : <IFramePlayer anilistId={id} episodeNumber={currentEp} track={track} onTrackChange={setTrack} />}
+                {playerMode === "anifam" ? <><div className="flex items-center gap-2 text-xs"><label htmlFor="anifam-track">Language</label><select id="anifam-track" value={track} onChange={(e) => setTrack(e.target.value as "sub" | "dub")} className="bg-card border border-border rounded-lg px-3 py-2"><option value="sub">Sub</option><option value="dub">Dub</option></select></div><AniFamFallback key={`${id}-${currentEp}-${track}`} animeId={id} malId={anime.malId} titles={titles} episodeNumber={currentEp} track={track} onFailure={() => { setFailoverMessage("Alternate sources could not be loaded Switched to Server 2"); setPlayerMode("original"); }} /></> : <IFramePlayer anilistId={id} episodeNumber={currentEp} track={track} onTrackChange={setTrack} />}
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <button type="button" onClick={handlePrev} disabled={!hasPrev} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Previous</button>
                   <button type="button" onClick={handleNext} disabled={!hasNext} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Next</button>
@@ -594,7 +594,7 @@ export default function WatchPage() {
               </>
             )}
 
-            {Object.keys(downloads.states).length > 0 && <p className="text-xs text-muted-foreground">Downloads use Server 1 and may not include separate subtitles.</p>}
+            {Object.keys(downloads.states).length > 0 && <p className="text-xs text-muted-foreground">Downloads use Server 1 and may not include separate subtitles</p>}
             {Object.entries(downloads.states).map(([ep, state]) => <div key={ep} role="status" className="text-xs text-muted-foreground bg-card border border-border rounded-lg p-3 space-y-1">
               <p>Episode {ep}: {state.busy ? state.progress ? `${state.progress.percent}% (${state.progress.done}/${state.progress.total} segments) · ${formatSpeed(state.progress.bytesPerSecond)}` : "Preparing download..." : state.message}</p>
               {state.busy && <><progress className="w-full h-2 accent-accent" value={state.progress?.percent || 0} max={100} /><button type="button" className="underline" onClick={() => downloads.cancel(Number(ep))}>Cancel</button></>}
@@ -635,7 +635,7 @@ export default function WatchPage() {
                   <p role="status" className="mt-2 text-xs text-muted-foreground">Loading seasons…</p>
                 ) : seasonsError ? (
                   <p role="alert" className="mt-2 text-xs text-muted-foreground">
-                    Could not load seasons. <button onClick={() => void refetchSeasons()} className="text-accent hover:underline">Try again</button>
+                    Could not load seasons <button onClick={() => void refetchSeasons()} className="text-accent hover:underline">Try again</button>
                   </p>
                 ) : seasons.length > 0 && seasons.some(s => s.id === anime.id) && (
                   <div className="mt-2">
@@ -689,8 +689,8 @@ export default function WatchPage() {
               <div className="h-full bg-card border border-border rounded-lg flex items-center justify-center">
                 <div className="text-center px-4">
                   <AlertCircle className="w-7 h-7 text-muted-foreground mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">No episode list available.</p>
-                  <p className="text-xs text-muted-foreground mt-1">{playerMode === "mirudl" ? "Choose a matching title or switch to Server 2." : "Use the player controls to navigate."}</p>
+                  <p className="text-sm text-muted-foreground">No episode list available</p>
+                  <p className="text-xs text-muted-foreground mt-1">{playerMode === "mirudl" ? "Choose a matching title or switch to Server 2" : "Use the player controls to navigate"}</p>
                 </div>
               </div>
             ) : (

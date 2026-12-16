@@ -120,13 +120,13 @@ function RecommendationRow({ id, entry }: { id: string; entry: HistoryEntry }) {
       {expanded && (isLoading ? (
         <div role="status" className="flex h-28 items-center justify-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Finding anime you might like…</div>
       ) : isError ? (
-        <p role="alert" className="py-6 text-center text-xs text-muted-foreground">Couldn’t load recommendations right now.</p>
+        <p role="alert" className="py-6 text-center text-xs text-muted-foreground">Couldn’t load recommendations right now</p>
       ) : items.length === 0 ? (
-        <p className="py-6 text-center text-xs text-muted-foreground">No similar titles found yet.</p>
+        <p className="py-6 text-center text-xs text-muted-foreground">No similar titles found yet</p>
       ) : (
         <>
           {visibleItems.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">No similar titles found yet.</p>
+            <p className="py-6 text-center text-xs text-muted-foreground">No similar titles found yet</p>
           ) : (
             <>
               <div className={showAll ? "grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8" : "flex gap-2.5 overflow-x-auto pb-2 scrollbar-none sm:gap-3"}>
@@ -164,7 +164,7 @@ export default function BecauseYouWatched() {
     <div className="space-y-3">
       <div>
         <h2 className="flex items-center gap-2 text-base font-bold text-foreground sm:text-lg"><Sparkles className="h-4 w-4 text-accent" />Because you watch</h2>
-        <p className="mt-1 text-xs text-muted-foreground">Recommendations match the genres of anime you’ve watched. Select a title to reveal its list.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Recommendations match the genres of anime you’ve watched Select a title to reveal its list</p>
       </div>
       <div className="space-y-3">
         {recent.map(([id, entry]) => <RecommendationRow key={id} id={id} entry={entry} />)}

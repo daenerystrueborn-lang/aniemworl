@@ -13,22 +13,22 @@ const FEATURES = [
   {
     icon: <Zap className="w-5 h-5 text-accent" />,
     title: "Stream Instantly",
-    desc: "No sign-up required. Jump straight into any episode from our library of thousands of titles.",
+    desc: "No sign-up required Jump straight into any episode from our library of thousands of titles",
   },
   {
     icon: <Globe className="w-5 h-5 text-accent" />,
     title: "Sub & Dub",
-    desc: "Watch in your preferred language, subtitled or dubbed, with automatic source switching.",
+    desc: "Watch in your preferred language, subtitled or dubbed, with automatic source switching",
   },
   {
     icon: <Shield className="w-5 h-5 text-accent" />,
     title: "Free Forever",
-    desc: "Animeastral is 100% free. No paywalls, no subscriptions, no credit cards.",
+    desc: "Animeastral is 100% free No paywalls, no subscriptions, no credit cards",
   },
   {
     icon: <Film className="w-5 h-5 text-accent" />,
     title: "Movies Too",
-    desc: "Browse and watch anime movies and live-action films, not just series, in one place.",
+    desc: "Browse and watch anime movies and live-action films, not just series, in one place",
   },
 ];
 
@@ -113,10 +113,10 @@ export default function FrontPage() {
             Animeastral
           </h1>
           <p className="text-base sm:text-lg md:text-xl text-muted-foreground max-w-xl mb-3 leading-relaxed">
-            Your free gateway to thousands of anime, movies, and more, streamed instantly with no subscription required.
+            Your free gateway to thousands of anime, movies, and more, streamed instantly with no subscription required
           </p>
           <p className="text-sm text-accent/80 font-medium italic mb-8">
-            Your fictional stories hub.
+            Your fictional stories hub
           </p>
 
           <div className="flex flex-col sm:flex-row items-center gap-3 mb-10">
@@ -161,7 +161,7 @@ export default function FrontPage() {
         <div className="text-center mb-12">
           <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-3">What is Animeastral?</h2>
           <p className="text-muted-foreground max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
-            Animeastral is a top-tier free anime streaming site that lets you watch anime in HD quality without any credit card or sign-up. Search for any title, pick an episode, and watch. It's that simple. Sub, Dub, Movies, OVAs: we've got it all.
+            Animeastral is a top-tier free anime streaming site that lets you watch anime in HD quality without any credit card or sign-up Search for any title, pick an episode, and watch It's that simple Sub, Dub, Movies, OVAs: we've got it all
           </p>
         </div>
 
@@ -214,13 +214,13 @@ export default function FrontPage() {
           </div>
           <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
             <p>
-              <strong className="text-foreground">Animeastral</strong> does not host, store, or own any of the anime, movies, or media content displayed or streamed on this website. All video content is sourced from third-party streaming providers and external services that are not affiliated with this site.
+              <strong className="text-foreground">Animeastral</strong> does not host, store, or own any of the anime, movies, or media content displayed or streamed on this website All video content is sourced from third-party streaming providers and external services that are not affiliated with this site
             </p>
             <p>
-              We do not claim ownership of any anime, manga, or related intellectual property. All trademarks, characters, and content belong to their respective owners and studios (including but not limited to Toei Animation, Pierrot, Mappa, Studio Ghibli, etc.).
+              We do not claim ownership of any anime, manga, or related intellectual property All trademarks, characters, and content belong to their respective owners and studios (including but not limited to Toei Animation, Pierrot, Mappa, Studio Ghibli, etc.)
             </p>
             <p>
-              Animeastral operates purely as an index and discovery platform, pointing users to publicly available third-party streams. If you are a rights holder and believe your content is being used improperly, please contact us for prompt removal.
+              Animeastral operates purely as an index and discovery platform, pointing users to publicly available third-party streams If you are a rights holder and believe your content is being used improperly, please contact us for prompt removal
             </p>
             <div className="flex flex-wrap gap-2 mt-4">
               {[
@@ -268,7 +268,7 @@ export default function FrontPage() {
             <span className="text-sm font-bold text-foreground">Animeastral</span>
           </div>
           <p className="text-[11px] text-muted-foreground/60 max-w-md leading-relaxed">
-            We do not own the anime rights. All content comes from third-party sources. For entertainment use only.
+            We do not own the anime rights All content comes from third-party sources For entertainment use only
           </p>
           <p className="text-[10px] text-muted-foreground/40">
             © {new Date().getFullYear()} Animeastral

@@ -23,7 +23,7 @@ export default function SaveTitleButton({
     try {
       await saveEntry(item.id, "PLANNING", item.title, item.cover, "ANIME");
     } catch {
-      setError("Saved on this device, but AniList Library sync failed. Please try again.");
+      setError("Saved on this device, but AniList Library sync failed Please try again");
     } finally {
       setSyncing(false);
     }
@@ -39,7 +39,7 @@ export default function SaveTitleButton({
       }
       save(item);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save title.");
+      setError(e instanceof Error ? e.message : "Could not save title");
       return;
     }
 
@@ -75,7 +75,7 @@ export default function SaveTitleButton({
       </button>
       {item.kind === "anime" && !isLoggedIn && saved && (
         <p className="mt-1 text-[10px] text-muted-foreground">
-          Sign in with AniList to sync this plan to your Library.
+          Sign in with AniList to sync this plan to your Library
         </p>
       )}
       {item.kind === "anime" && isLoggedIn && !isLoading && saved && !libraryEntry && (

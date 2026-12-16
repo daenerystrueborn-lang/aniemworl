@@ -62,7 +62,7 @@ function MangaChapterPanel({ seriesUrl, title }: { seriesUrl: string; title: str
       a.click();
       URL.revokeObjectURL(a.href);
     } catch {
-      alert("Could not download this chapter. Please try again.");
+      alert("Could not download this chapter Please try again");
     } finally {
       setDownloading(null);
     }
@@ -135,7 +135,7 @@ function NovelChapterPanel({ slug, title }: { slug: string; title: string }) {
       a.click();
       URL.revokeObjectURL(a.href);
     } catch {
-      alert("Could not download this chapter. The source may have changed.");
+      alert("Could not download this chapter The source may have changed");
     } finally {
       setDownloading(null);
     }
@@ -242,7 +242,7 @@ export default function DownloadsPage() {
         <div className="mb-5">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-0.5">Downloads</h1>
           <p className="text-sm text-muted-foreground">
-            Download manga chapters as PDF or novel chapters as TXT / PDF.
+            Download manga chapters as PDF or novel chapters as TXT / PDF
           </p>
         </div>
 
@@ -289,7 +289,7 @@ export default function DownloadsPage() {
               <div className="flex items-center justify-center h-48"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
             ) : !(mangaPillResults ?? []).length ? (
               <div className="text-center text-muted-foreground py-16 text-sm">
-                {isSearching ? `No manga found for "${debouncedSearch}"` : "Search for a manga title above."}
+                {isSearching ? `No manga found for "${debouncedSearch}"` : "Search for a manga title above"}
               </div>
             ) : (
               <>

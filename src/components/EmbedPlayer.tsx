@@ -26,7 +26,7 @@ export default function EmbedPlayer({ src, title }: { src: string; title: string
         <AvailabilityBadge state="released" unavailable />
         <p>
           This title is officially released, but the embedded stream did not
-          work. A release date does not guarantee a working stream.
+          work A release date does not guarantee a working stream
         </p>
         <button onClick={retry} className="text-accent underline">
           Retry player
@@ -52,7 +52,7 @@ export default function EmbedPlayer({ src, title }: { src: string; title: string
       />
       <div className="bg-black/85 p-2 text-xs text-white flex flex-wrap items-center justify-between gap-2">
         <span>
-          Embedded player manages its own resume and subtitle settings.
+          Embedded player manages its own resume and subtitle settings
         </span>
         <button onClick={() => setFailed(true)} className="underline">
           Playback not working?

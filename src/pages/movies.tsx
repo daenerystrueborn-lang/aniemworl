@@ -72,8 +72,8 @@ export default function MoviesPage() {
     <div className="min-h-screen pt-24 pb-20 px-4 max-w-7xl mx-auto">
       <h1 className="text-3xl font-bold">Movies &amp; TV Shows</h1>
       <p className="text-sm text-muted-foreground mt-2">
-        Discover movies and TV series of all kinds. Official release and
-        stream availability are verified separately on each detail page.
+        Discover movies and TV series of all kinds Official release and
+        stream availability are verified separately on each detail page
       </p>
       <label className="block text-sm mt-5 max-w-md">
         Search movies and TV shows
@@ -104,7 +104,7 @@ export default function MoviesPage() {
       {q && (
         <p className="text-xs text-muted-foreground mb-4">
           Genre, year, rating and schedule filters apply to each search result
-          page. Use Next to browse more matches.
+          page Use Next to browse more matches
         </p>
       )}
       {isLoading ? (
@@ -113,7 +113,7 @@ export default function MoviesPage() {
         </p>
       ) : isError ? (
         <p role="alert" className="py-16 text-muted-foreground">
-          Could not load titles.{" "}
+          Could not load titles{" "}
           <button
             onClick={() => void refetch()}
             className="text-accent underline"
@@ -125,8 +125,8 @@ export default function MoviesPage() {
         <>
           {!data?.results.length ? (
             <p className="py-12 text-muted-foreground">
-              No matching titles on this page. Try another page or clear a
-              filter.
+              No matching titles on this page Try another page or clear a
+              filter
             </p>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">

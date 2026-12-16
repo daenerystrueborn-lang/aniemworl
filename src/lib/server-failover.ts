@@ -11,11 +11,11 @@ export function server1Failure(state: {
   matchingEpisodes: number;
 }): string | null {
   if (!state.active) return null;
-  if (!state.hasChosenTitle && !state.searching && state.searchStatus === "error") return "Server 1 could not be reached.";
-  if (!state.searching && state.searchStatus === "success" && !state.manualSearch && !state.hasChosenTitle && state.matchCount === 0) return "This title is unavailable on Server 1.";
+  if (!state.hasChosenTitle && !state.searching && state.searchStatus === "error") return "Server 1 could not be reached";
+  if (!state.searching && state.searchStatus === "success" && !state.manualSearch && !state.hasChosenTitle && state.matchCount === 0) return "This title is unavailable on Server 1";
   if (state.hasChosenTitle && !state.loadingEpisodes) {
-    if (state.episodesStatus === "error") return "Server 1 could not load the episode list.";
-    if (state.episodesStatus === "success" && state.matchingEpisodes !== 1) return "This episode is unavailable on Server 1.";
+    if (state.episodesStatus === "error") return "Server 1 could not load the episode list";
+    if (state.episodesStatus === "success" && state.matchingEpisodes !== 1) return "This episode is unavailable on Server 1";
   }
   return null;
 }
@@ -29,7 +29,7 @@ export async function withServerTimeout<T>(operation: (signal: AbortSignal) => P
     onAbort = () => { controller.abort(); reject(new DOMException("Request cancelled", "AbortError")); };
     if (signal.aborted) onAbort();
     else signal.addEventListener("abort", onAbort, { once: true });
-    timer = setTimeout(() => { reject(new Error("Server 1 took too long to respond.")); controller.abort(); }, milliseconds);
+    timer = setTimeout(() => { reject(new Error("Server 1 took too long to respond")); controller.abort(); }, milliseconds);
   });
   try {
     return await Promise.race([operation(controller.signal), interrupted]);
