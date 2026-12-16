@@ -46,8 +46,10 @@
 
 ## Performance and accessibility
 
+- HTML is served `no-cache, must-revalidate` (never `no-store`): the document is always revalidated, but Chrome can still keep the page in its back/forward cache, so pressing Back after a long pause is instant instead of a fresh network load over a connection that may have gone quiet. Netlify-style hosts also get the `/*  /index.html  200` fallback in `public/_redirects`, so deep links can never land on a host "page not found".
+- Each deploy writes `/version.json` with a build id, and the running app compares it when the tab becomes visible again, on focus, when the connection returns, and every three minutes. A tab left open across a deploy shows "A newer version of Animeastral is ready · Refresh" instead of discovering the mismatch later on a broken page.
 - Page modules load on demand behind Suspense and a recoverable page error boundary.
-- Route chunks are retried before failing, and a missing chunk (the JS file a previous version of the HTML points at, deleted by a new deploy) reloads the page once with a cache-busting marker so fresh HTML and current asset names are fetched. HTML is served `no-store` (`vercel.json` and `public/_headers`) so this stops happening at the source.
+- Route chunks are retried before failing, and a missing chunk (the JS file a previous version of the HTML points at, deleted by a new deploy) reloads the page once with a cache-busting marker so fresh HTML and current asset names are fetched. Automatic recovery is allowed once per 30-second window, so a tab that outlives several deploys can still heal itself, while a permanently broken deploy cannot loop. "Reload app" on the error page forces a cache-busting reload.
 - The error page names the actual failure under "Technical details" with a Copy details action, instead of presenting every render error as a connection problem. HLS remains dynamically loaded only when playback needs it.
 - The production build emits independent route chunks. Its remaining large-chunk warning is the on-demand HLS dependency, not an eagerly loaded page bundle.
 - Skip-to-content link, visible focus styles, form labels, selected-state announcements, named icon buttons, keyboard-activated search suggestions, and focus-managed character dialogs improve navigation.

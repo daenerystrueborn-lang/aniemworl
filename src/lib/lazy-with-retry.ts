@@ -21,6 +21,13 @@ import { lazy, type ComponentType } from "react";
 export const ASSET_RELOAD_MARKER = "animeastral-asset-reload";
 export const ASSET_RELOAD_PARAM = "_v";
 
+/**
+ * A reload is worth retrying once per deploy, not once per tab: a visitor who
+ * keeps a tab open all evening should still recover from the *next* deploy
+ * without a manual refresh, while a permanently broken deploy cannot loop.
+ */
+export const ASSET_RELOAD_COOLDOWN_MS = 30_000;
+
 export function isStaleAssetError(error: unknown): boolean {
   const message =
     error instanceof Error ? `${error.name}: ${error.message}` : String(error ?? "");
@@ -40,12 +47,19 @@ function delay(milliseconds: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 }
 
-function reloadAlreadyAttempted(): boolean {
+export function shouldAttemptReload(marker: string | null, now = Date.now()): boolean {
+  if (!marker) return true;
+  const attemptedAt = Number(marker);
+  if (!Number.isFinite(attemptedAt)) return false;
+  return now - attemptedAt >= ASSET_RELOAD_COOLDOWN_MS;
+}
+
+function readReloadMarker(): string | null {
   try {
-    return sessionStorage.getItem(ASSET_RELOAD_MARKER) !== null;
+    return sessionStorage.getItem(ASSET_RELOAD_MARKER);
   } catch {
-    // Storage blocked: treat it as "not attempted" so the reload still happens once.
-    return false;
+    // Storage blocked: treat it as "not attempted" so the reload still happens.
+    return null;
   }
 }
 
@@ -59,12 +73,13 @@ export function clearAssetReloadMarker() {
 
 /**
  * Reload the page so the browser re-fetches `index.html` and the current
- * hashed asset names. Returns false when this tab has already tried once, so a
- * genuinely broken deploy cannot trap the visitor in a reload loop.
+ * hashed asset names. Automatic callers get one attempt per cooldown window so
+ * a genuinely broken deploy cannot trap the visitor in a reload loop; a visitor
+ * pressing the button themselves passes `force`.
  */
-export function reloadForFreshAssets(): boolean {
+export function reloadForFreshAssets(force = false): boolean {
   if (typeof window === "undefined") return false;
-  if (reloadAlreadyAttempted()) return false;
+  if (!force && !shouldAttemptReload(readReloadMarker())) return false;
   try {
     sessionStorage.setItem(ASSET_RELOAD_MARKER, String(Date.now()));
   } catch {

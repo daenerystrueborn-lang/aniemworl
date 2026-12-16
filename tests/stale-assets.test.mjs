@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  ASSET_RELOAD_COOLDOWN_MS,
   ASSET_RELOAD_MARKER,
   ASSET_RELOAD_PARAM,
   describeError,
   importRouteWithRetry,
   isStaleAssetError,
   reloadForFreshAssets,
+  shouldAttemptReload,
 } from "../src/lib/lazy-with-retry.ts";
 
 // Browser wordings observed when a hashed route chunk is missing after a deploy.
@@ -104,4 +106,16 @@ test("a stale deploy reloads once with a cache-busting marker and then stops", (
     delete globalThis.window;
     delete globalThis.sessionStorage;
   }
+});
+
+test("a new deploy later in the same tab is still allowed to self-heal", () => {
+  const marker = String(1_000_000);
+  assert.equal(shouldAttemptReload(null), true, "first failure reloads");
+  assert.equal(shouldAttemptReload(marker, 1_000_000 + 1_000), false, "no reload loop");
+  assert.equal(
+    shouldAttemptReload(marker, 1_000_000 + ASSET_RELOAD_COOLDOWN_MS + 1),
+    true,
+    "the next deploy gets its own recovery attempt",
+  );
+  assert.equal(shouldAttemptReload("not-a-time", 9_999_999), false, "corrupt markers do not loop");
 });

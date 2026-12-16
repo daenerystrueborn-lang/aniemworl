@@ -104,6 +104,7 @@ await build({
     import MiruPlayer from './src/components/MiruPlayer';
     import WatchPage from './src/pages/watch';
     import ShieldedEmbed from './src/components/ShieldedEmbed';
+    import UpdateBanner from './src/components/UpdateBanner';
     import NavBar from './src/components/NavBar';
     import Wiki from './src/pages/wiki-detail';
     import Rankings from './src/pages/rankings';
@@ -124,7 +125,7 @@ await build({
       return <><input aria-label="Filter probe" value={input} onChange={e => setInput(e.target.value)} /><button onClick={() => update({ genre: '' })}>Clear genre</button><output>{JSON.stringify(filters)}</output></>;
     }
     export function mount(name, props = {}, cached = []) {
-      const Component = { save: SaveTitleButton, watchlist: Watchlist, anime: Anime, movies: Movies, playback: MoviePlayback, player: MiruPlayer, filters: Filters, nav: NavBar, wiki: Wiki, rankings: Rankings, routes: RouterInner, boundary: BoundaryProbe, watch: WatchPage, tv: Tv, home: Home, latest: Latest, shield: ShieldedEmbed }[name];
+      const Component = { save: SaveTitleButton, watchlist: Watchlist, anime: Anime, movies: Movies, playback: MoviePlayback, player: MiruPlayer, filters: Filters, nav: NavBar, wiki: Wiki, rankings: Rankings, routes: RouterInner, boundary: BoundaryProbe, watch: WatchPage, tv: Tv, home: Home, latest: Latest, shield: ShieldedEmbed, update: UpdateBanner }[name];
       const route = { wiki: "/wiki/:id", watch: "/watch/:id", tv: "/tv/:id", movies: "/movies", home: "/" }[name] || "/anime";
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0, gcTime: Infinity, refetchOnWindowFocus: false } } });
       for (const [key, data] of cached) client.setQueryData(key, data);
@@ -143,7 +144,11 @@ await build({
   packages: "external",
   jsx: "automatic",
   define: {
-    "import.meta.env": JSON.stringify({ BASE_URL: "/", VITE_API_URL: "" }),
+    "import.meta.env": JSON.stringify({
+      BASE_URL: "/",
+      VITE_API_URL: "",
+      VITE_BUILD_ID: "build-under-test",
+    }),
   },
 });
 const { mount } = await import(pathToFileURL(outfile).href);
@@ -1342,4 +1347,28 @@ test("the ad shield can be switched off and remembers the choice", async () => {
   assert.equal(document.querySelector('[data-testid="embed-shield"]'), null);
   assert.equal(localStorage.getItem("animeastral-embed-shield-v1"), "off");
   assert.match(document.body.textContent, /Ad shield is off/);
+});
+
+test("a tab left open across a deploy offers a refresh instead of breaking later", async () => {
+  globalThis.fetch = async (raw) => {
+    const url = new URL(raw, "https://site.test");
+    if (url.pathname === "/version.json") return Response.json({ build: "build-after-deploy" });
+    throw new Error(`Unexpected request: ${raw}`);
+  };
+  await show("update");
+  await flush(50);
+  assert.match(document.body.textContent, /A newer version of Animeastral is ready/);
+  const refresh = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent.trim() === "Refresh",
+  );
+  assert.ok(refresh, "the visitor can refresh in one tap");
+  await click(document.querySelector('button[aria-label="Dismiss update notice"]'));
+  assert.doesNotMatch(document.body.textContent, /newer version/);
+});
+
+test("no update notice appears while the running build is still the live one", async () => {
+  globalThis.fetch = async () => Response.json({ build: "build-under-test" });
+  await show("update");
+  await flush(50);
+  assert.doesNotMatch(document.body.textContent, /newer version/);
 });

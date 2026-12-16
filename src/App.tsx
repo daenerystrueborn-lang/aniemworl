@@ -11,6 +11,7 @@ import Footer from "@/components/Footer";
 import PageTransition from "@/components/PageTransition";
 import { AuthProvider } from "@/lib/auth-context";
 import WhatsAppPopup from "@/components/WhatsAppPopup";
+import UpdateBanner from "@/components/UpdateBanner";
 
 const HomePage = lazyWithRetry(() => import("@/pages/home"));
 const FrontPage = lazyWithRetry(() => import("@/pages/frontpage"));
@@ -93,6 +94,7 @@ function App() {
             <RouterInner />
           </WouterRouter>
           <WhatsAppPopup />
+          <UpdateBanner />
           <Toaster />
         </AuthProvider>
       </TooltipProvider>

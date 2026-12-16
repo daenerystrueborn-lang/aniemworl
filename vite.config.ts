@@ -2,9 +2,29 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
+import { writeFileSync } from "node:fs";
+
+// Each deploy gets its own id. The built app compares its id with the live
+// `/version.json`, so a tab that has been open for hours can tell the visitor a
+// newer build exists instead of failing later on a stale asset.
+const BUILD_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+function versionFile() {
+  return {
+    name: "animeastral-version-file",
+    apply: "build" as const,
+    closeBundle() {
+      writeFileSync(
+        path.resolve(import.meta.dirname, "dist/version.json"),
+        `${JSON.stringify({ build: BUILD_ID })}\n`,
+      );
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), versionFile()],
+  define: { "import.meta.env.VITE_BUILD_ID": JSON.stringify(BUILD_ID) },
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "src") },
     dedupe: ["react", "react-dom"],
