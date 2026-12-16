@@ -47,7 +47,7 @@ export default function BrowseFilters({
       key: "genre",
       label: "Genre",
       allLabel: "All genres",
-      options: GENRE_OPTIONS.map((genre) => ({
+      options: GENRE_OPTIONS.filter((genre) => genre.value !== "Hentai").map((genre) => ({
         value: genre.value,
         label: genre.label,
         group: genre.group,
