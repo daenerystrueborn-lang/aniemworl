@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Loader2, Lock, ShieldCheck, ShieldOff } from "lucide-react";
 import {
-  EMBED_SANDBOX,
+  EMBED_ALLOW,
   EMBED_UNLOCK_MS,
   readEmbedShield,
   saveEmbedShield,
@@ -44,7 +44,6 @@ export default function ShieldedEmbed({
   const [unlockedUntil, setUnlockedUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [prompt, setPrompt] = useState(false);
-  const [unprotected, setUnprotected] = useState(false);
   const [storageWarning, setStorageWarning] = useState("");
 
   useEffect(() => {
@@ -57,7 +56,7 @@ export default function ShieldedEmbed({
     return () => clearInterval(timer);
   }, [unlockedUntil]);
 
-  const unlocked = unprotected || !shieldOn || unlockedUntil > now;
+  const unlocked = !shieldOn || unlockedUntil > now;
   const remaining = Math.max(0, Math.ceil((unlockedUntil - now) / 1000));
 
   const unlock = () => {
@@ -95,8 +94,7 @@ export default function ShieldedEmbed({
           src={src}
           title={title}
           className="absolute inset-0 h-full w-full"
-          sandbox={unprotected ? undefined : EMBED_SANDBOX}
-          allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+          allow={EMBED_ALLOW}
           allowFullScreen
           referrerPolicy="origin"
           onLoad={onLoaded}
@@ -166,13 +164,6 @@ export default function ShieldedEmbed({
               >
                 Keep watching
               </button>
-              <button
-                type="button"
-                onClick={() => { setUnprotected(true); setPrompt(false); }}
-                className="w-full text-[11px] text-muted-foreground underline"
-              >
-                This source will not start, load it without the shield
-              </button>
             </div>
           </div>
         )}
@@ -180,9 +171,7 @@ export default function ShieldedEmbed({
 
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <p className="min-w-0">
-          {unprotected
-            ? "Shield off for this player, only do this if the source refuses to start"
-            : note ||
+          {note ||
             (shieldOn
               ? "Playback keeps running under the shield, unlock controls only if this source needs a click to start"
               : "Ad shield is off, this source can open its own pages when clicked")}

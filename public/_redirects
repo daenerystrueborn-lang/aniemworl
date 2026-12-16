@@ -1,0 +1,6 @@
+# Single-page app fallback for hosts that use Netlify-style redirects
+# (Netlify, Cloudflare Pages). Deep links such as /watch/14719 must serve the
+# app shell instead of a host "page not found", which is what made Back and
+# direct links look broken. Vercel uses the rewrites in vercel.json.
+
+/*    /index.html   200

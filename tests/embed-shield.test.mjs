@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  EMBED_SANDBOX,
+  EMBED_ALLOW,
   EMBED_SHIELD_KEY,
   EMBED_UNLOCK_MS,
   parseEmbedShield,
@@ -9,16 +9,9 @@ import {
   saveEmbedShield,
 } from "../src/lib/embed-shield.ts";
 
-test("the embed sandbox refuses top navigation and popups but keeps playback working", () => {
-  assert.match(EMBED_SANDBOX, /allow-scripts/);
-  assert.match(EMBED_SANDBOX, /allow-same-origin/);
-  for (const forbidden of [
-    "allow-top-navigation",
-    "allow-popups",
-    "allow-modals",
-    "allow-top-navigation-by-user-activation",
-  ]) {
-    assert.equal(EMBED_SANDBOX.includes(forbidden), false, forbidden);
+test("embeds keep the permissions they need to play", () => {
+  for (const permission of ["autoplay", "fullscreen", "picture-in-picture", "encrypted-media"]) {
+    assert.match(EMBED_ALLOW, new RegExp(permission.replace(/-/g, "\\-")));
   }
 });
 

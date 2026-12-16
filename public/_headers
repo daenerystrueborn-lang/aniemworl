@@ -1,13 +1,20 @@
 # Hosts that read this file (Netlify, Cloudflare Pages) need the same rules as
-# vercel.json: HTML must always be re-fetched, while hashed assets never change.
+# vercel.json: HTML must always be revalidated, while hashed assets never change.
 # Otherwise a cached index.html keeps pointing at JS files deleted by the last
 # deploy, and every lazy-loaded page fails with "This page could not load".
+#
+# Use no-cache, never no-store: no-store also opts the page out of Chrome's
+# back/forward cache, so pressing Back has to reload the document over a mobile
+# connection that may have gone quiet, which is what looked like a broken page.
 
 /index.html
-  Cache-Control: no-store, must-revalidate
+  Cache-Control: no-cache, must-revalidate
 
 /*.html
-  Cache-Control: no-store, must-revalidate
+  Cache-Control: no-cache, must-revalidate
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+/version.json
+  Cache-Control: no-store, must-revalidate

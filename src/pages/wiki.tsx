@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef } from "react";
+import { useInfiniteQuery, type InfiniteData } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import BrowseFilters from "@/components/BrowseFilters";
@@ -15,10 +16,60 @@ export default function WikiPage() {
   const debouncedSearch = filters.q;
   const category = filters.genre || filters.tag;
   const mediaType = filters.type === "MANGA" ? "Manga" : "Anime";
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["wiki-search", filters], queryFn: () => browseMedia(filters), staleTime: 2 * 60 * 1000,
+  // The filters define the list; `page` in the URL only ever describes where a
+  // shared link should resume, so it must not split the cache per page.
+  const listFilters = { ...filters, page: 1 };
+  type BrowsePage = Awaited<ReturnType<typeof browseMedia>>;
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  } = useInfiniteQuery<BrowsePage, Error, InfiniteData<BrowsePage>, readonly unknown[], number>({
+    queryKey: ["wiki-search", listFilters],
+    queryFn: ({ pageParam }) => browseMedia({ ...filters, page: pageParam }),
+    initialPageParam: filters.page,
+    // Keep going until AniList says there is nothing after this page.
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.hasNextPage ? allPages.length + 1 : undefined,
+    staleTime: 2 * 60 * 1000,
   });
-  const visibleItems = data?.items ?? [];
+
+  // Keep one callable alias: the query result is a discriminated union, so the
+  // destructured `fetchNextPage` loses its call signature inside JSX.
+  const loadNextPage = () => void fetchNextPage();
+  const visibleItems = useMemo(() => {
+    const seen = new Set<number>();
+    const items: BrowsePage["items"] = [];
+    for (const page of data?.pages ?? []) {
+      for (const item of page.items) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        items.push(item);
+      }
+    }
+    return items;
+  }, [data]);
+
+  // Load the next page as the end of the grid scrolls into view.
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node || typeof IntersectionObserver !== "function") return;
+    if (!hasNextPage || isFetchingNextPage || isFetchNextPageError) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadNextPage();
+      },
+      { rootMargin: "600px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, loadNextPage, visibleItems.length]);
 
   const showing = debouncedSearch ? `Results for "${debouncedSearch}"` : category ? `${category} ${mediaType}` : `Trending ${mediaType}`;
 
@@ -79,6 +130,10 @@ export default function WikiPage() {
         ) : !visibleItems.length ? (
           <div className="text-center text-muted-foreground py-16 text-sm">No results found</div>
         ) : (
+          <>
+          <p role="status" className="text-xs text-muted-foreground mb-3">
+            {visibleItems.length} title{visibleItems.length === 1 ? "" : "s"} loaded
+          </p>
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
             {visibleItems.map((item) => (
               <AdultContentGate key={item.id} isAdult={isAdultTitle(item)} className="rounded-lg">
@@ -110,6 +165,31 @@ export default function WikiPage() {
               </AdultContentGate>
             ))}
           </div>
+          <div ref={loadMoreRef} className="mt-8 flex flex-col items-center gap-2 text-center">
+            {isFetchNextPageError ? (
+              <p role="alert" className="text-xs text-muted-foreground">
+                Could not load more titles{" "}
+                <button onClick={loadNextPage} className="text-accent underline">
+                  Try again
+                </button>
+              </p>
+            ) : hasNextPage ? (
+              <button
+                type="button"
+                onClick={loadNextPage}
+                disabled={isFetchingNextPage}
+                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground disabled:opacity-60"
+              >
+                {isFetchingNextPage && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isFetchingNextPage ? "Loading more…" : "Load more titles"}
+              </button>
+            ) : (
+              <p role="status" className="text-xs text-muted-foreground">
+                End of results · {visibleItems.length} title{visibleItems.length === 1 ? "" : "s"}
+              </p>
+            )}
+          </div>
+          </>
         )}
       </div>
     </div>

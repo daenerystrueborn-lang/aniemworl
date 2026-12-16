@@ -86,7 +86,7 @@ export default class PageErrorBoundary extends Component<
               Try again
             </button>
             <button
-              onClick={() => window.location.reload()}
+              onClick={() => reloadForFreshAssets(true)}
               className="border border-border rounded px-4 py-2"
             >
               Reload app
