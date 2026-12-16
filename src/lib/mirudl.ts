@@ -11,7 +11,7 @@ export function normalizeTitle(title: string): string {
 async function api(path: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   let res: Response;
   try { res = await fetch(`${BASE}${path}`, { signal }); }
-  catch (err) { if (signal?.aborted) throw err; throw new Error("Could not reach Server 1 Please try again"); }
+  catch (err) { if (signal?.aborted) throw err; throw new Error("Could not reach Server 1, please try again"); }
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(typeof data?.error === "string" ? data.error.replace(/mirudl/gi, "Server 1") : `Server 1 returned HTTP ${res.status}`);
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid response from Server 1");

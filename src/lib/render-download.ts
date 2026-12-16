@@ -16,7 +16,7 @@ async function request(path: string, signal: AbortSignal, body?: JsonObject): Pr
     });
   } catch (error) {
     if (signal.aborted) throw error;
-    throw new Error("The download server could not be reached Please try again");
+    throw new Error("The download server could not be reached, please try again");
   }
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : `Download server returned HTTP ${response.status}`);
@@ -67,8 +67,8 @@ export async function findAniFamEpisode(options: AniFamOptions): Promise<number>
     if (providerAnimeId !== undefined) break;
   }
   if (providerAnimeId === undefined) throw new Error(lookupFailed
-    ? "Could not verify this anime on the download server Please try again"
-    : "This anime could not be matched to the download server Try the original download source");
+    ? "Could not verify this anime on the download server, please try again"
+    : "This anime could not be matched to the download server, try the original download source");
 
   const list = await request(`/api/anifam/episodes/${providerAnimeId}`, signal);
   const episodes = (Array.isArray(list.data) ? list.data : Array.isArray(list.episodes) ? list.episodes : []) as ProviderEpisode[];

@@ -140,7 +140,7 @@ export default function TvDetailPage() {
               }}
             />
             <p className="text-xs text-muted-foreground mt-3">
-              Episodes unlock once their air date has passed Streaming
+              Episodes unlock once their air date has passed, streaming
               availability depends on the source and is not guaranteed
             </p>
           </div>

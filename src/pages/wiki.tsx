@@ -73,7 +73,7 @@ export default function WikiPage() {
           </div>
         ) : isError ? (
           <div role="alert" className="text-center text-muted-foreground py-16 text-sm">
-            <p>Could not load titles Please try again</p>
+            <p>Could not load titles, please try again</p>
             <button onClick={() => void refetch()} className="mt-3 text-accent hover:underline">Try again</button>
           </div>
         ) : !visibleItems.length ? (

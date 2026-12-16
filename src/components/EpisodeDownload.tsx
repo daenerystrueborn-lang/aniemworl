@@ -66,11 +66,11 @@ export default function EpisodeDownload({ animeId, malId, episodeNumber, title, 
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Download episode {episodeNumber}</DialogTitle>
-            <DialogDescription>The episode downloads in your browser Keep this page open until it is ready to save</DialogDescription>
+            <DialogDescription>The episode downloads in your browser, keep this page open until it is ready to save</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm" role="status" aria-live="polite">
-            {status.kind === "downloading" ? <><p>Downloading: {status.progress.percent}% ({status.progress.done}/{status.progress.total} segments) · {formatSpeed(status.progress.bytesPerSecond)}</p><progress className="w-full h-2 accent-accent" value={status.progress.percent} max={100} /><button type="button" onClick={cancel} className="rounded-lg border border-border px-3 py-2">Cancel download</button></> : <p>{status.kind === "done" ? "Download ready Your browser will save the file" : status.kind === "error" ? status.message : "Download cancelled"}</p>}
-            <p className="text-xs text-muted-foreground">Your browser saves the file after the video finishes downloading Separate subtitles may not be included</p>
+            {status.kind === "downloading" ? <><p>Downloading: {status.progress.percent}% ({status.progress.done}/{status.progress.total} segments) · {formatSpeed(status.progress.bytesPerSecond)}</p><progress className="w-full h-2 accent-accent" value={status.progress.percent} max={100} /><button type="button" onClick={cancel} className="rounded-lg border border-border px-3 py-2">Cancel download</button></> : <p>{status.kind === "done" ? "Download ready, your browser will save the file" : status.kind === "error" ? status.message : "Download cancelled"}</p>}
+            <p className="text-xs text-muted-foreground">Your browser saves the file after the video finishes downloading, separate subtitles may not be included</p>
           </div>
         </DialogContent>
       </Dialog>
@@ -94,9 +94,9 @@ export default function EpisodeDownload({ animeId, malId, episodeNumber, title, 
       {status.kind === "loading" && <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" /> Finding this episode and available qualities...</p>}
       {status.kind === "choose" && <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-muted-foreground">Choose quality:</span>{status.qualities.map((quality) => <button key={quality.url} type="button" onClick={() => startDownload(quality)} className="rounded border border-border bg-muted px-3 py-1.5 text-xs text-foreground hover:border-accent">{quality.label}</button>)}</div>}
       {status.kind === "downloading" && <div role="status" className="space-y-1"><p className="text-xs text-muted-foreground">Downloading: {status.progress.percent}% ({status.progress.done}/{status.progress.total} segments) {status.progress.bytesPerSecond > 0 && ` · ${formatSpeed(status.progress.bytesPerSecond)}`}</p><progress className="w-full h-2 accent-accent" value={status.progress.percent} max={100} /></div>}
-      {status.kind === "done" && <p role="status" className="text-xs text-green-400">Download ready Your browser will save the file</p>}
+      {status.kind === "done" && <p role="status" className="text-xs text-green-400">Download ready, your browser will save the file</p>}
       {status.kind === "error" && <p role="alert" className="text-xs text-red-400">{status.message}</p>}
-      <p className="text-xs text-muted-foreground">Availability depends on the source {source === "original" ? "The original source uses a third-party proxy " : "Video is fetched through the download server "}Downloads run in your browser and may use substantial memory</p>
+      <p className="text-xs text-muted-foreground">Availability depends on the source, {source === "original" ? "the original source uses a third-party proxy, " : "video is fetched through the download server, "}downloads run in your browser and may use substantial memory</p>
     </section>
   );
 }

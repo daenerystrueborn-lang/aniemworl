@@ -45,7 +45,7 @@ export default function AniFamFallback({ animeId, malId, titles, episodeNumber, 
       setServers(currentServers);
       if (typeof result.sourceIndex === "number" && Number.isSafeInteger(result.sourceIndex)) tried.current.add(result.sourceIndex);
       if (choice !== undefined) tried.current.add(choice);
-      if (result.status === "entitlement_required") { finished = true; if (timer) clearTimeout(timer); setMessage("This source requires an account or entitlement Choose another server"); return; }
+      if (result.status === "entitlement_required") { finished = true; if (timer) clearTimeout(timer); setMessage("This source requires an account or entitlement, choose another server"); return; }
       if (result.status !== "ready") { next(currentServers); return; }
       setSelected(typeof result.sourceIndex === "number" ? result.sourceIndex : choice);
       if (result.mode === "iframe") {
@@ -80,6 +80,6 @@ export default function AniFamFallback({ animeId, malId, titles, episodeNumber, 
       {embed && <iframe src={embed} title={`Alternate player, episode ${episodeNumber}`} className="w-full h-full" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="origin" />}
     </div>
     {servers.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Available sources">{servers.map((server, index) => <button key={server.index} type="button" onClick={() => select(server.index)} aria-pressed={selected === server.index} className="rounded border border-border px-3 py-2 text-xs">Source {index + 1}{server.isWebOnly ? " [Web]" : ""}</button>)}</div>}
-    {embed && <p className="text-xs text-muted-foreground">Web players cannot report playback errors to this site If this one does not work, choose another source above</p>}
+    {embed && <p className="text-xs text-muted-foreground">Web players cannot report playback errors to this site, if this one does not work, choose another source above</p>}
   </div>;
 }

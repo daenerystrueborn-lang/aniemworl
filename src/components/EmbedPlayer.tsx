@@ -26,7 +26,7 @@ export default function EmbedPlayer({ src, title }: { src: string; title: string
         <AvailabilityBadge state="released" unavailable />
         <p>
           This title is officially released, but the embedded stream did not
-          work A release date does not guarantee a working stream
+          work, a release date does not guarantee a working stream
         </p>
         <button onClick={retry} className="text-accent underline">
           Retry player

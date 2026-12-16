@@ -6,11 +6,11 @@ import { useAuth } from "@/lib/auth-context";
 const WARNING_STEPS = [
   {
     title: "NOO PLS — it’s 18+ 😭",
-    message: "Well, I warned you Continue only if you are 18 or older",
+    message: "Well, I warned you, continue only if you are 18 or older",
   },
   {
     title: "Nooo, please think about it 😭",
-    message: "That was one more reminder This area is still for adults only",
+    message: "That was one more reminder, this area is still for adults only",
   },
   {
     title: "Pls noo — are you really sure?",
@@ -72,7 +72,7 @@ export default function AdultContentGate({
             {isLoading
               ? "Checking your sign-in…"
               : isLoggedIn
-                ? "Sign in confirmed Confirm that you are 18 or older to view this title"
+                ? "Sign in confirmed, confirm that you are 18 or older to view this title"
                 : "Sign in with AniList, then confirm that you are 18 or older to view this title"}
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
@@ -112,7 +112,7 @@ export default function AdultContentGate({
               <>
                 <h2 id={dialogTitleId} className="text-lg font-bold text-foreground">Are you sure?</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  This area is for adults Are you confirming that you are 18 or older?
+                  This area is for adults, are you confirming that you are 18 or older?
                 </p>
                 <div className="mt-5 flex justify-center gap-3">
                   <button type="button" onClick={cancelConfirmation} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold">

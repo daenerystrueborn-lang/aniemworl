@@ -34,7 +34,7 @@ export default function AnticipatedReleases({ type }: { type: "anime" | "movies"
       <h2 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
         <Calendar className="w-4 h-4 text-accent" /> Most Anticipated {type === "anime" ? "Anime" : "Movies"}
       </h2>
-      <p className="text-xs text-muted-foreground mt-1 mb-4">Coming soon · Browse details now Watching unlocks only after official release Dates may change</p>
+      <p className="text-xs text-muted-foreground mt-1 mb-4">Coming soon · Browse details now, watching unlocks only after official release, dates may change</p>
       {isLoading ? (
         <div role="status" className="flex items-center justify-center h-40 gap-2 text-sm text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" /> Loading upcoming releases…</div>
       ) : isError ? (

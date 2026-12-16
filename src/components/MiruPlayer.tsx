@@ -26,7 +26,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
   const [storageWarning, setStorageWarning] = useState("");
   const [resumeMessage, setResumeMessage] = useState("");
   useEffect(() => {
-    if (!savePlayerPreferences({ autoNext, subtitle })) setStorageWarning("Browser storage is unavailable Preferences and resume may not be saved");
+    if (!savePlayerPreferences({ autoNext, subtitle })) setStorageWarning("Browser storage is unavailable, preferences and resume may not be saved");
   }, [autoNext, subtitle]);
   const [alternate, setAlternate] = useState<{ animeId: string; episodeNumber: number; url: string; subtitles: SubtitleFile[] } | null>(null);
   const [subtitleMessage, setSubtitleMessage] = useState("");
@@ -112,7 +112,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
       if (activeAlternate) {
         skipAutoSubtitleLookup.current = true;
         setAlternate(null);
-        setSubtitleMessage("The alternate stream could not play Returned to Server 1");
+        setSubtitleMessage("The alternate stream could not play, returned to Server 1");
       } else {
         setError(message);
         failureRef.current(message);
@@ -156,7 +156,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
         }
       } catch { /* Keep the original stream when no verified alternate is available. */ }
       finally { if (timer) clearTimeout(timer); controller.signal.removeEventListener("abort", abortLookup); lookup.abort(); }
-      if (!controller.signal.aborted) setSubtitleMessage("No selectable subtitle track was found The video may have subtitles burned in Try Server 2 if needed");
+      if (!controller.signal.aborted) setSubtitleMessage("No selectable subtitle track was found, the video may have subtitles burned in, try Server 2 if needed");
       return original;
     };
     getSession().then(async (result) => {
@@ -180,7 +180,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
           if (index === selected) element.track.mode = "showing";
         })).then((results) => {
           if (controller.signal.aborted) return;
-          if (results[selected]?.status === "rejected") setFileMessage("The subtitle file could not be loaded Try another source");
+          if (results[selected]?.status === "rejected") setFileMessage("The subtitle file could not be loaded, try another source");
         });
       }
       const play = () => {

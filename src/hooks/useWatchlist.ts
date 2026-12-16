@@ -31,7 +31,7 @@ function write(items: SavedTitle[]) {
     localStorage.setItem(WATCHLIST_KEY, JSON.stringify(items));
   } catch {
     throw new Error(
-      "Could not save your list Check browser storage permissions or free up space",
+      "Could not save your list, check browser storage permissions or free up space",
     );
   }
   window.dispatchEvent(new Event(EVENT));
