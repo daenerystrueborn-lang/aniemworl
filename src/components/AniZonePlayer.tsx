@@ -2,10 +2,10 @@ import { Loader2, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { EXTRA_PROVIDERS, resolveExtraStream, type ExtraProvider } from "@/lib/anizone";
 
-// Server 3: plays a resolved HLS link directly in a native <video>, so there is
+// Server 5: plays a resolved HLS link directly in a native <video>, so there is
 // no iframe, no ad script and nothing to click through. Each source can be
 // picked by hand, or left on Auto to try them in order. Anything unexpected
-// (no match, upstream blocked, manifest 4xx) falls back to Server 2, which
+// (no match, upstream blocked, manifest 4xx) falls back to Server 4, which
 // always has a working embed.
 export default function AniZonePlayer({
   animeId,
@@ -94,7 +94,7 @@ export default function AniZonePlayer({
         }
       } catch (error) {
         if (controller.signal.aborted) return;
-        fail(error instanceof Error ? error.message : "Could not load Server 3");
+        fail(error instanceof Error ? error.message : "Could not load Server 5");
       }
     };
 
@@ -131,7 +131,7 @@ export default function AniZonePlayer({
         {status === "loading" && (
           <div className="absolute inset-0 grid place-items-center pointer-events-none">
             <span className="flex items-center gap-2 text-xs text-white/85">
-              <Loader2 className="w-4 h-4 animate-spin" /> Loading Server 3…
+              <Loader2 className="w-4 h-4 animate-spin" /> Loading Server 5…
             </span>
           </div>
         )}
@@ -144,12 +144,12 @@ export default function AniZonePlayer({
             onClick={() => setAttempt((value) => value + 1)}
             className="underline inline-flex items-center gap-1"
           >
-            <RotateCcw className="w-3 h-3" /> Try Server 3 again
+            <RotateCcw className="w-3 h-3" /> Try Server 5 again
           </button>
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Server 3 streams the video directly, so it has no ads and no iframe.{source ? ` Source: ${source}.` : ""}
+        Server 5 streams the video directly, so it has no ads and no iframe.{source ? ` Source: ${source}.` : ""}
       </p>
     </div>
   );

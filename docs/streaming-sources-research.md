@@ -304,3 +304,57 @@ npm run dev      # open the app, pick Server 3, choose a Source
 Known limits: Anime Nexus only exposes recent/popular feeds, so older titles
 report `no-match`; AniZone is sub-only; Gotaku may need a Cloudflare pass from a
 datacenter IP, in which case the probe says `challenge`.
+
+---
+
+## 7. Server 1 is now VidSrc
+
+The scraper chain turned out to be the wrong thing to lead with: it depends on
+four sites' markup and on our own function being allowed to reach them. VidSrc
+is a hosted player keyed by a **TMDB id**, so playback depends on nothing we
+scrape.
+
+```
+movie : https://vidsrc.tw/embed/movie/{tmdbId}
+tv    : https://vidsrc.tw/embed/tv/{tmdbId}/{season}/{episode}?autonext=1
+picker: https://vidsrc.tw/embed/tv/{tmdbId}?autonext=1
+```
+
+- Docs: `https://vidsrc.tw/vidsrc/docs/` — no key, no sign-up; every mirror
+  (`vidsrc.tw`, `vidsrc.sh`, `vidsrc.icu`) serves the same content, and the
+  player posts `PLAYER_EVENT` messages for progress/auto-next.
+- It is an **iframe**, so it sits behind our existing click shield like
+  MegaPlay does.
+
+### The only real work: AniList → TMDB
+
+`src/lib/vidsrc.ts` searches TMDB with the key the site already uses
+(`/search/tv`, `/search/movie`), scores candidates against every title AniList
+gave us, and rejects anything below a 60% match. Then:
+
+- **Movies** (`format === "MOVIE"` or a single episode) → `/embed/movie/{id}`.
+- **Series** → season from the title (`Season 2`, `2nd Season`, `Part 3`, `S21`).
+  If the title carries no season and TMDB lists several, we deliberately use
+  VidSrc's own picker rather than guess — a wrong guess plays the wrong episode.
+- Lookup failure (no TMDB match, TMDB unreachable) falls through to Server 4
+  instead of leaving a dead frame.
+
+### Server numbering
+
+| # | Source | Why |
+| --- | --- | --- |
+| 1 | **VidSrc** | default; embed, no scraping, plays scripts we cannot reach |
+| 2 | MiruDL | our backend, native HLS, best quality control |
+| 3 | Alternate | backend fallback (AniFam) |
+| 4 | MegaPlay | embed fallback |
+| 5 | AniZone chain | the scraper chain from §6, kept for breadth |
+
+Provider names for our own backends stay out of the picker (the existing tests
+enforce that), so Server 3 reads "Alternate" rather than the provider's name.
+
+### Tests
+
+`tests/vidsrc.test.mjs` (7) covers season parsing, the ambiguity rule, embed URL
+shapes, TMDB scoring, and every failure message. Server-agnostic UI tests were
+updated for the new default: the picker is driven through a `pickServer` helper,
+and a partial detail response (no titles) now hands off to Server 4.
