@@ -119,7 +119,9 @@ function EpisodeList({
   const filtered = useMemo(() => {
     const q = searchTerm.toLowerCase();
     return episodes.filter(
-      (ep) => ep.title.toLowerCase().includes(q) || ep.number.toString().includes(q)
+      (ep) =>
+        String(ep.title ?? "").toLowerCase().includes(q) ||
+        String(ep.number ?? "").includes(q),
     );
   }, [episodes, searchTerm]);
 
@@ -300,12 +302,14 @@ export default function WatchPage() {
   const isAdult = isAdultTitle(anime);
   const playable = !!anime && canPlayAnime(anime) && (!isAdult || adultContentUnlocked);
 
-  const { data: seasons = [], isLoading: seasonsLoading, isError: seasonsError, refetch: refetchSeasons } = useQuery({
+  const { data: seasonsData, isLoading: seasonsLoading, isError: seasonsError, refetch: refetchSeasons } = useQuery({
     queryKey: ["anime-seasons", id],
     queryFn: () => fetchAnimeSeasons(Number(id)),
     staleTime: 30 * 60 * 1000,
     enabled: playable,
   });
+
+  const seasons = Array.isArray(seasonsData) ? seasonsData : [];
 
   const { data: fetchedEpisodes = [], isLoading: episodesLoading } = useQuery<Episode[]>({
     queryKey: ["episodes", anime?.id],
@@ -336,7 +340,7 @@ export default function WatchPage() {
   });
   const autoMatch = manualQuery ? null : exactMiruMatch(titles, miruMatches);
   const chosenMiru = chosenTitle?.watchId === id ? chosenTitle.title : autoMatch;
-  const downloads = useEpisodeDownloads(id, anime?.title.display || "Anime", titles, chosenMiru, track, quality);
+  const downloads = useEpisodeDownloads(id, anime?.title?.display || "Anime", titles, chosenMiru, track, quality);
   function openDownload(ep: number) {
     if (!playable) return;
     setDownloadDialogEp(ep);
@@ -392,10 +396,11 @@ export default function WatchPage() {
     }
     return fetchedEpisodes;
   }, [fetchedEpisodes, anime?.episodes]);
+  const safeMiruEpisodes = Array.isArray(miruEpisodes) ? miruEpisodes : [];
   const episodes: Episode[] = playerMode === "mirudl"
-    ? miruEpisodes.map((ep) => ({ ...ep, thumbnail: null, recap: false }))
+    ? safeMiruEpisodes.map((ep) => ({ ...ep, thumbnail: null, recap: false }))
     : originalEpisodes;
-  const currentMiru = miruEpisodes.filter((ep) => ep.number === currentEp);
+  const currentMiru = safeMiruEpisodes.filter((ep) => ep.number === currentEp);
 
   const failover = useCallback((message: string) => {
     if (playerMode !== "mirudl") return;
@@ -449,7 +454,7 @@ export default function WatchPage() {
       const history = JSON.parse(localStorage.getItem("watch-history") || "{}");
       history[id] = {
         episodeNumber: currentEp,
-        animeTitle: anime.title.display,
+        animeTitle: anime.title?.display || "Anime",
         animeImage: anime.cover,
         cover: anime.banner || anime.cover,
         genres: anime.genres || [],
@@ -485,10 +490,10 @@ export default function WatchPage() {
           <article className="overflow-hidden rounded-2xl border border-border bg-card">
             {anime.banner && <img src={anime.banner} alt="" className="h-48 w-full object-cover" />}
             <div className="flex flex-col gap-5 p-6 sm:flex-row">
-              {anime.cover && <img src={anime.cover} alt={anime.title.display} className="w-36 rounded-lg object-cover" />}
+              {anime.cover && <img src={anime.cover} alt={anime.title?.display || "Adult title"} className="w-36 rounded-lg object-cover" />}
               <div>
-                <h1 className="text-2xl font-bold">{anime.title.display}</h1>
-                <p className="mt-2 text-sm text-muted-foreground">18+ title · {anime.genres.join(" · ")}</p>
+                <h1 className="text-2xl font-bold">{anime.title?.display || "Adult title"}</h1>
+                <p className="mt-2 text-sm text-muted-foreground">18+ title{(anime.genres ?? []).length ? ` · ${(anime.genres ?? []).join(" · ")}` : ""}</p>
                 <p className="mt-4 text-sm text-muted-foreground">Playback and title details are blurred until you sign in and confirm you are 18 or older</p>
               </div>
             </div>
@@ -505,7 +510,7 @@ export default function WatchPage() {
     return (
       <div className="min-h-screen bg-background pt-28 pb-20 px-4">
         <div className="max-w-xl mx-auto rounded-xl border border-border bg-card p-6 text-center">
-          <h1 className="text-xl font-bold text-foreground">{anime.title.display}</h1>
+          <h1 className="text-xl font-bold text-foreground">{anime.title?.display || "This title"}</h1>
           <p className="mt-4 text-accent font-semibold">Not available to watch yet</p>
           <p className="mt-2 text-sm text-muted-foreground">Release: {formatReleaseDate(anime.startDate, anime.year)}</p>
           <p className="mt-3 text-sm text-muted-foreground">Playback unlocks after the official release is confirmed, scheduled dates may change</p>
@@ -516,7 +521,7 @@ export default function WatchPage() {
     );
   }
 
-  const animeTitle = anime.title.english || anime.title.romaji || "Unknown Anime";
+  const animeTitle = anime.title?.english || anime.title?.romaji || anime.title?.display || "Unknown Anime";
 
   return (
     <div className="min-h-screen bg-background pt-16 pb-10">
@@ -611,7 +616,7 @@ export default function WatchPage() {
               )}
               <div className="flex-1 min-w-0">
                 <h1 className="text-base font-bold text-foreground leading-tight">{animeTitle}</h1>
-                {anime.title.romaji && anime.title.romaji !== anime.title.display && (
+                {anime.title?.romaji && anime.title.romaji !== anime.title.display && (
                   <p className="text-xs text-muted-foreground mt-0.5">{anime.title.romaji}</p>
                 )}
                 {currentEpisode && (
@@ -627,7 +632,7 @@ export default function WatchPage() {
                 <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-2">
                   {anime.format && <span className="text-xs text-muted-foreground">{anime.format}</span>}
                   {anime.year && <span className="text-xs text-muted-foreground">{anime.year}</span>}
-                  {anime.studios.length > 0 && (
+                  {(anime.studios ?? []).length > 0 && (
                     <span className="text-xs text-muted-foreground">{anime.studios[0]}</span>
                   )}
                 </div>

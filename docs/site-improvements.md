@@ -44,7 +44,9 @@
 
 ## Performance and accessibility
 
-- Page modules load on demand behind Suspense and a recoverable page error boundary. HLS remains dynamically loaded only when playback needs it.
+- Page modules load on demand behind Suspense and a recoverable page error boundary.
+- Route chunks are retried before failing, and a missing chunk (the JS file a previous version of the HTML points at, deleted by a new deploy) reloads the page once with a cache-busting marker so fresh HTML and current asset names are fetched. HTML is served `no-store` (`vercel.json` and `public/_headers`) so this stops happening at the source.
+- The error page names the actual failure under "Technical details" with a Copy details action, instead of presenting every render error as a connection problem. HLS remains dynamically loaded only when playback needs it.
 - The production build emits independent route chunks. Its remaining large-chunk warning is the on-demand HLS dependency, not an eagerly loaded page bundle.
 - Skip-to-content link, visible focus styles, form labels, selected-state announcements, named icon buttons, keyboard-activated search suggestions, and focus-managed character dialogs improve navigation.
 - Character dialogs trap focus, close with Escape, and return focus to their trigger. Character API errors expose a retry instead of an endless spinner.
