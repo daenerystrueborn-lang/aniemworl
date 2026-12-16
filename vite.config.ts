@@ -30,19 +30,32 @@ function server3DevApi() {
     name: "animeastral-server3-dev-api",
     apply: "serve" as const,
     configureServer(server: { middlewares: { use: (path: string, handler: unknown) => void } }) {
-      server.middlewares.use("/api/stream", (req: unknown, res: unknown) => {
-        void (async () => {
-          const response = res as { statusCode: number; setHeader: (k: string, v: string) => void; end: (body?: string) => void };
-          try {
-            const mod = await import("./api/stream.js");
-            await mod.default(req, response);
-          } catch {
-            response.statusCode = 500;
-            response.setHeader("Content-Type", "application/json");
-            response.end(JSON.stringify({ ok: false, error: "Server 3 resolver crashed" }));
-          }
-        })();
-      });
+      // Each specifier is a literal so the config bundler can resolve it;
+      // import(<variable>) would look next to the bundled config instead.
+      const mount = (
+        route: string,
+        load: () => Promise<{ default: (req: unknown, res: unknown) => unknown }>,
+      ) => {
+        server.middlewares.use(route, (req: unknown, res: unknown) => {
+          void (async () => {
+            const response = res as {
+              statusCode: number;
+              setHeader: (key: string, value: string) => void;
+              end: (body?: string) => void;
+            };
+            try {
+              const mod = await load();
+              await mod.default(req, response);
+            } catch {
+              response.statusCode = 500;
+              response.setHeader("Content-Type", "application/json");
+              response.end(JSON.stringify({ ok: false, error: "Server 3 resolver crashed" }));
+            }
+          })();
+        });
+      };
+      mount("/api/stream", () => import("./api/stream.js"));
+      mount("/api/hls", () => import("./api/hls.js"));
     },
   };
 }

@@ -1,19 +1,25 @@
 // Server 3 resolver.
 //
-// Turns (title, episode) into a playable HLS URL by asking the sources that
-// expose one directly instead of an iframe:
+// Turns (title, episode) into something the browser can play, using sources
+// that expose a stream directly instead of an iframe. Every provider returns
+// the same shape, so the player only understands one contract.
 //
-//   anizone  — server-rendered pages; the episode page embeds a
-//              `vidstackPlayer(JSON.parse('…'))` blob holding a master.m3u8.
+//   anizone  — server-rendered pages; episode page holds a
+//              `vidstackPlayer(JSON.parse('…'))` blob with a master.m3u8.
+//              CDN needs no referer.
 //   paradise — public JSON API for search/episodes, then a Next.js server
-//              action that returns `"streamLink"`; their own m3u8 proxy wraps it.
+//              action that returns `"streamLink"`; their proxy wraps it.
+//   gotaku   — `/browse?q=` search → `/title/{slug}?ep=n` → `/embed/{id}`
+//              → `<source src="…m3u8">`. CDN wants a Gotaku referer.
+//   nexus    — JSON API: `/anime/{feed}` catalogue → `/series/{id}` →
+//              `/stream/{id}` → `data.hls` + subtitle tracks.
 //
-// Runs as a Vercel function in production and through a dev middleware in
-// `vite.config.ts`, so the browser never has to touch those origins (no CORS,
-// no leaked referer, no ad scripts).
+// Providers that need a referer hand back a playlist URL on our own /api/hls,
+// which adds the header the CDN insists on and rewrites the playlists it
+// returns. Video segments are never proxied — only the small manifests are.
 //
-// The parsing helpers are exported so they can be tested against fixtures
-// without network access — see tests/server3.test.mjs.
+// Parsing helpers are exported for tests (tests/server3.test.mjs), which run
+// against fixtures shaped like the real markup.
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
@@ -22,7 +28,10 @@ const ANIZONE = "https://anizone.to";
 const PARADISE_API = "https://api.animeparadise.moe";
 const PARADISE_SITE = "https://www.animeparadise.moe";
 const PARADISE_STREAM = "https://stream.animeparadise.moe";
-// Next.js server-action id; overridable because it changes when they redeploy.
+const GOTAKU = "https://gotaku.to";
+const NEXUS_API = "https://api.anime.nexus";
+const NEXUS_SITE = "https://anime.nexus";
+// Next.js server-action id; overridable because it changes on redeploy.
 const PARADISE_ACTION =
   process.env.PARADISE_NEXT_ACTION || "60edb8d72ddf7f3fdfbfc1303642e4829b0825ddef";
 
@@ -31,7 +40,7 @@ export const config = { maxDuration: 30 };
 const REQUEST_TIMEOUT_MS = 6500;
 const TOTAL_BUDGET_MS = 22000;
 
-/* ── small helpers ─────────────────────────────────────────────── */
+/* ── generic helpers ───────────────────────────────────────────── */
 
 export function normalizeTitle(value) {
   return String(value ?? "")
@@ -165,6 +174,28 @@ export function extractJsonBlobs(html, marker = "JSON.parse(") {
   return blobs;
 }
 
+/** Strip tags so a card's link text can be read out of raw HTML. */
+function textOf(value) {
+  return String(value ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function cookiesFrom(headersList) {
+  const jar = new Map();
+  for (const value of headersList ?? []) {
+    const [pair] = String(value).split(";");
+    const index = pair.indexOf("=");
+    if (index > 0) jar.set(pair.slice(0, index).trim(), pair.slice(index + 1).trim());
+  }
+  return jar;
+}
+
 /* ── AniZone ───────────────────────────────────────────────────── */
 
 export function parseAniZoneSearch(html) {
@@ -188,7 +219,7 @@ export function parseAniZoneSearch(html) {
     // Last resort: plain links such as <a href="/anime/jnwmayks">Fool Night</a>
     const re = /href="\/anime\/([a-z0-9]{5,14})"[^>]*>\s*([^<>{}]{2,120}?)</gi;
     let m;
-    while ((m = re.exec(html))) push(m[1], m[2].replace(/\s+/g, " "), null, null);
+    while ((m = re.exec(html))) push(m[1], m[2], null, null);
   }
   return items;
 }
@@ -247,6 +278,88 @@ export function extractStreamLink(text) {
   return /^https?:\/\//i.test(decoded) ? decoded : null;
 }
 
+/* ── Gotaku ────────────────────────────────────────────────────── */
+
+export function parseGotakuSearch(html) {
+  const items = [];
+  const seen = new Map();
+  const re = /href="\/title\/([a-z0-9]{4,10})"[^>]*>([\s\S]{0,400}?)<\/a>/gi;
+  let match;
+  while ((match = re.exec(html))) {
+    const [, slug, inner] = match;
+    const title = textOf(inner);
+    if (title.length < 2) continue; // image-only links carry no name
+    const existing = seen.get(slug);
+    if (!existing) {
+      seen.set(slug, title);
+      items.push({ slug, title });
+    }
+  }
+  return items;
+}
+
+export function parseGotakuTitle(html) {
+  // The page ships its data inside a Next.js flight payload, where quotes and
+  // slashes are escaped — normalise first, then match the simple shapes.
+  const flat = String(html ?? "").replace(/\\+\//g, "/").replace(/\\+"/g, '"');
+  const anilist = /"anilist_id"\s*:\s*(\d+)/.exec(flat);
+  const embed = /src="\/embed\/([A-Za-z0-9_-]{4,40})/.exec(flat);
+  const name = /"name"\s*:\s*"([^"]{2,200})"/.exec(flat);
+  return {
+    anilistId: anilist ? Number(anilist[1]) : null,
+    embedId: embed ? embed[1] : null,
+    title: name ? name[1] : null,
+  };
+}
+
+export function parseGotakuEmbed(html) {
+  const typed = /<source[^>]*src="(https?:\/\/[^"]+)"[^>]*type="application\/x-mpegurl"/i.exec(html);
+  const anySource = /<source[^>]*src="(https?:\/\/[^"]+)"/i.exec(html);
+  const candidate = typed?.[1] ?? anySource?.[1] ?? null;
+  if (!candidate) return null;
+  const url = candidate.replace(/\\+\//g, "/");
+  return isStreamUrl(url) || /\.m3u8/i.test(url) ? url : null;
+}
+
+/* ── Anime Nexus ───────────────────────────────────────────────── */
+
+export function parseNexusCatalog(json) {
+  const rows = Array.isArray(json?.data) ? json.data : [];
+  return rows
+    .filter((row) => row && typeof row === "object" && row.id && row.slug)
+    .map((row) => ({
+      id: String(row.id),
+      slug: String(row.slug),
+      title: String(row.name || row.name_alt || row.slug.replace(/-/g, " ")).trim(),
+    }));
+}
+
+export function parseNexusSeries(json) {
+  const rows = Array.isArray(json?.data) ? json.data : [];
+  return rows
+    .filter((row) => row && typeof row === "object" && row.id !== undefined)
+    .map((row) => ({ id: String(row.id), number: Number(row.number) }));
+}
+
+export function parseNexusStream(json) {
+  const data = json?.data;
+  if (!data || typeof data !== "object") return null;
+  const url = typeof data.hls === "string" ? data.hls : "";
+  if (!isStreamUrl(url)) return null;
+  const subtitles = Array.isArray(data.subtitles)
+    ? data.subtitles
+        .filter((track) => track && typeof track.src === "string" && track.srcLang !== "chapter")
+        .map((track) => ({
+          url: track.src,
+          lang: String(track.srcLang || "en").slice(0, 2).toLowerCase(),
+          label: String(track.label || track.srcLang || "English"),
+        }))
+    : [];
+  const audio = Array.isArray(data.video_meta?.audio_languages) ? data.video_meta.audio_languages : [];
+  const dubbed = audio.some((lang) => /^(english|eng)$/i.test(String(lang)));
+  return { url, subtitles, dubbed };
+}
+
 /* ── HTTP ──────────────────────────────────────────────────────── */
 
 async function request(url, init, deadline) {
@@ -275,7 +388,9 @@ async function request(url, init, deadline) {
 
 function looksChallenged(status, text) {
   if (status === 403 || status === 503) return true;
-  return /just a moment|cf-chl|attention required|checking your browser|enable javascript and cookies/i.test(text.slice(0, 4000));
+  return /just a moment|cf-chl|attention required|checking your browser|enable javascript and cookies/i.test(
+    text.slice(0, 4000),
+  );
 }
 
 async function getJson(url, headers, deadline) {
@@ -293,7 +408,7 @@ async function getJson(url, headers, deadline) {
 
 /* ── resolvers ─────────────────────────────────────────────────── */
 
-export async function resolveAniZone(titles, episode, deadline = Date.now() + TOTAL_BUDGET_MS) {
+export async function resolveAniZone({ titles, episode, deadline }) {
   let reason = "no-match";
   for (const title of titles.slice(0, 2)) {
     let page;
@@ -345,12 +460,19 @@ export async function resolveAniZone(titles, episode, deadline = Date.now() + TO
       reason = "no-stream";
       continue;
     }
-    return { provider: "anizone", url: stream.url, chapters: stream.chapters, title: match.title, slug: match.slug, episode };
+    return {
+      provider: "anizone",
+      url: stream.url,
+      chapters: stream.chapters,
+      title: match.title,
+      slug: match.slug,
+      subtitles: [],
+    };
   }
   return { error: reason };
 }
 
-export async function resolveParadise(titles, episode, deadline = Date.now() + TOTAL_BUDGET_MS) {
+export async function resolveParadise({ titles, episode, deadline }) {
   let reason = "no-match";
   const headers = { Referer: `${PARADISE_SITE}/`, Origin: PARADISE_SITE };
   for (const title of titles.slice(0, 2)) {
@@ -374,8 +496,7 @@ export async function resolveParadise(titles, episode, deadline = Date.now() + T
       reason = `episodes-${err?.message ?? "failed"}`;
       continue;
     }
-    const list = parseParadiseEpisodes(episodes);
-    const target = list.find((item) => item.number === episode);
+    const target = parseParadiseEpisodes(episodes).find((item) => item.number === episode);
     if (!target) {
       reason = "no-episode";
       continue;
@@ -411,11 +532,142 @@ export async function resolveParadise(titles, episode, deadline = Date.now() + T
       chapters: null,
       title: match.title,
       slug: match.slug,
-      episode,
+      subtitles: [],
     };
   }
   return { error: reason };
 }
+
+export async function resolveGotaku({ titles, episode, track, anilistId, deadline }) {
+  let reason = "no-match";
+  const headers = { Accept: "text/html,application/xhtml+xml", Referer: `${GOTAKU}/` };
+  for (const title of titles.slice(0, 2)) {
+    let page;
+    try {
+      page = await request(`${GOTAKU}/browse?q=${encodeURIComponent(title)}`, { headers }, deadline);
+    } catch (err) {
+      reason = `search-${err?.message ?? "failed"}`;
+      continue;
+    }
+    if (looksChallenged(page.status, page.text)) {
+      reason = "challenge";
+      continue;
+    }
+    const items = parseGotakuSearch(page.text);
+    if (!items.length) {
+      reason = "search-empty";
+      continue;
+    }
+    const ordered = [...items].sort((a, b) => scoreTitle(b.title, titles) - scoreTitle(a.title, titles));
+    const shortlist = ordered.filter((item) => scoreTitle(item.title, titles) >= 55).slice(0, 3);
+    for (const candidate of shortlist) {
+      const preferred = track === "dub" ? ["dub", "sub"] : ["sub", "dub"];
+      for (const audio of preferred) {
+        const { status, text } = await request(
+          `${GOTAKU}/title/${encodeURIComponent(candidate.slug)}?ep=${episode}&track=${audio}`,
+          { headers },
+          deadline,
+        ).catch(() => ({ status: 0, text: "" }));
+        if (status >= 400 || !text) continue;
+        const info = parseGotakuTitle(text);
+        // A free-text title search can land on the wrong season; the page states
+        // its AniList id, so use it when we know ours.
+        if (anilistId && info.anilistId && info.anilistId !== anilistId) {
+          reason = "anilist-mismatch";
+          continue;
+        }
+        if (!info.embedId) continue;
+        const embed = await request(`${GOTAKU}/embed/${encodeURIComponent(info.embedId)}`, { headers }, deadline).catch(
+          () => ({ status: 0, text: "" }),
+        );
+        const url = embed.text ? parseGotakuEmbed(embed.text) : null;
+        if (!url) continue;
+        return {
+          provider: "gotaku",
+          url,
+          referer: `${GOTAKU}/`,
+          chapters: null,
+          title: info.title || candidate.title,
+          slug: candidate.slug,
+          subtitles: [],
+        };
+      }
+    }
+    if (reason === "no-match") reason = "no-stream";
+  }
+  return { error: reason };
+}
+
+// Building this catalogue costs five requests, so it is cached per instance.
+let nexusCache = { at: 0, items: [] };
+
+async function nexusCatalog(deadline) {
+  if (Date.now() - nexusCache.at < 6 * 60 * 60 * 1000 && nexusCache.items.length) return nexusCache.items;
+  const feedNames = ["featured", "popular", "latest", "recent", "seasonal"];
+  const pages = await Promise.all(
+    feedNames.map((feed) =>
+      getJson(`${NEXUS_API}/anime/${feed}`, { Accept: "application/json" }, deadline).catch(() => null),
+    ),
+  );
+  const items = [];
+  const seen = new Set();
+  for (const page of pages) {
+    for (const item of parseNexusCatalog(page)) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push(item);
+    }
+  }
+  if (items.length) nexusCache = { at: Date.now(), items };
+  return items;
+}
+
+export async function resolveNexus({ titles, episode, deadline }) {
+  let reason = "no-match";
+  const catalog = await nexusCatalog(deadline).catch(() => []);
+  if (!catalog.length) return { error: "catalog-unreachable" };
+
+  const match = pickBestMatch(catalog, titles);
+  if (!match) return { error: "no-match" };
+
+  let series;
+  try {
+    series = await getJson(`${NEXUS_API}/series/${encodeURIComponent(match.id)}`, { Accept: "application/json" }, deadline);
+  } catch (err) {
+    return { error: `series-${err?.message ?? "failed"}` };
+  }
+  const target = parseNexusSeries(series).find((item) => item.number === episode);
+  if (!target) return { error: "no-episode" };
+
+  let raw;
+  try {
+    raw = await getJson(`${NEXUS_API}/stream/${encodeURIComponent(target.id)}`, { Accept: "application/json" }, deadline);
+  } catch (err) {
+    reason = `stream-${err?.message ?? "failed"}`;
+    return { error: reason };
+  }
+  const stream = parseNexusStream(raw);
+  if (!stream) return { error: "no-stream" };
+  return {
+    provider: "nexus",
+    url: stream.url,
+    referer: `${NEXUS_SITE}/`,
+    chapters: null,
+    title: match.title,
+    slug: match.slug,
+    subtitles: stream.subtitles,
+    dubbed: stream.dubbed,
+  };
+}
+
+export const PROVIDERS = {
+  anizone: { label: "AniZone", resolve: resolveAniZone },
+  paradise: { label: "AnimeParadise", resolve: resolveParadise },
+  gotaku: { label: "Gotaku", resolve: resolveGotaku },
+  nexus: { label: "Anime Nexus", resolve: resolveNexus },
+};
+
+export const DEFAULT_ORDER = ["anizone", "paradise", "gotaku", "nexus"];
 
 /* ── handler ───────────────────────────────────────────────────── */
 
@@ -424,6 +676,10 @@ function send(res, status, payload) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
   res.end(JSON.stringify(payload));
+}
+
+export function proxyPlaylistUrl(origin, url, referer) {
+  return `${origin}/api/hls?u=${encodeURIComponent(url)}&r=${encodeURIComponent(referer)}`;
 }
 
 export default async function handler(req, res) {
@@ -439,32 +695,47 @@ export default async function handler(req, res) {
     .filter(Boolean)
     .slice(0, 3);
   const episode = Math.min(5000, Math.max(1, Math.trunc(Number(url.searchParams.get("ep")) || 1)));
+  const track = url.searchParams.get("track") === "dub" ? "dub" : "sub";
+  const anilistId = Number(url.searchParams.get("anilist")) || null;
   const requested = (url.searchParams.get("provider") || "auto").toLowerCase();
   if (!titles.length) return send(res, 400, { ok: false, error: "No title to search with" });
 
-  const order =
-    requested === "anizone" ? ["anizone"] : requested === "paradise" ? ["paradise"] : ["anizone", "paradise"];
+  const order = requested === "auto" ? DEFAULT_ORDER : requested.split(",").filter((name) => PROVIDERS[name]);
+  if (!order.length) return send(res, 400, { ok: false, error: `Unknown provider: ${requested}` });
+
   const deadline = Date.now() + TOTAL_BUDGET_MS;
   const tried = [];
+  const origin = `https://${req.headers?.["x-forwarded-host"] || req.headers?.host || "localhost"}`;
 
-  for (const provider of order) {
-    const result =
-      provider === "anizone"
-        ? await resolveAniZone(titles, episode, deadline)
-        : await resolveParadise(titles, episode, deadline);
+  for (const name of order) {
+    const provider = PROVIDERS[name];
+    let result;
+    try {
+      result = await provider.resolve({ titles, episode, track, anilistId, deadline });
+    } catch (error) {
+      result = { error: error instanceof Error ? error.message : "failed" };
+    }
     if (result?.url) {
       return send(res, 200, {
         ok: true,
-        provider: result.provider,
-        url: result.url,
+        provider: name,
+        label: provider.label,
+        // A CDN that insists on a Referer cannot be reached straight from the
+        // browser, so its manifests come through our proxy instead.
+        url: result.referer ? proxyPlaylistUrl(origin, result.url, result.referer) : result.url,
+        direct: result.url,
+        proxied: Boolean(result.referer),
         chapters: result.chapters ?? null,
+        subtitles: result.subtitles ?? [],
+        dubbed: Boolean(result.dubbed),
         title: result.title ?? null,
         slug: result.slug ?? null,
         episode,
+        track,
         tried,
       });
     }
-    tried.push({ provider, reason: result?.error ?? "unknown" });
+    tried.push({ provider: name, reason: result?.error ?? "unknown" });
   }
 
   return send(res, 502, { ok: false, error: "No source returned a stream for this episode", tried });

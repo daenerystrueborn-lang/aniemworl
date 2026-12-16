@@ -116,7 +116,7 @@ test('AniZone resolution walks search → episode page', async (t) => {
     if (url.pathname === '/anime/jnwmayks/3') return html(episodePage);
     return refuse('unexpected');
   };
-  const result = await resolveAniZone(['Fool Night'], 3);
+  const result = await resolveAniZone({ titles: ['Fool Night'], episode: 3, deadline: Date.now() + 20000 });
   assert.equal(result.provider, 'anizone');
   assert.equal(result.url, 'https://suzaku.xin-cdn.xyz/c118c828/master.m3u8');
   assert.equal(result.slug, 'jnwmayks');
@@ -127,7 +127,7 @@ test('a Cloudflare challenge is reported instead of being mistaken for a match',
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
   globalThis.fetch = async () => html('<html><title>Just a moment...</title></html>', 403);
-  const result = await resolveAniZone(['Fool Night'], 1);
+  const result = await resolveAniZone({ titles: ['Fool Night'], episode: 1, deadline: Date.now() + 20000 });
   assert.equal(result.error, 'challenge');
 });
 
@@ -154,7 +154,7 @@ test('the handler returns the stream and records what it tried on failure', asyn
   await handler({ url: '/?titles=Fool+Night&ep=1', headers: { host: 'localhost' } }, failed);
   assert.equal(failed.statusCode, 502);
   assert.equal(failed.payload.ok, false);
-  assert.deepEqual(failed.payload.tried.map((entry) => entry.provider), ['anizone', 'paradise']);
+  assert.deepEqual(failed.payload.tried.map((entry) => entry.provider), ['anizone', 'paradise', 'gotaku', 'nexus']);
 
   const missing = makeRes();
   await handler({ url: '/?ep=1', headers: { host: 'localhost' } }, missing);
@@ -209,4 +209,140 @@ test('the client asks our own endpoint and only accepts a resolved https stream'
 
   globalThis.fetch = async () => { throw new Error('network down'); };
   await assert.rejects(() => resolveExtraStream({ titles: ['Fool Night'], episode: 1 }), /Could not reach Server 3/);
+});
+
+/* ── Gotaku, Anime Nexus and the playlist proxy ─────────────────── */
+
+import {
+  parseGotakuEmbed,
+  parseGotakuSearch,
+  parseGotakuTitle,
+  parseNexusCatalog,
+  parseNexusSeries,
+  parseNexusStream,
+  proxyPlaylistUrl,
+} from '../api/stream.js';
+import { rewritePlaylist } from '../api/hls.js';
+
+const gotakuBrowse = `<html><body><div class="grid">
+  <a href="/title/gsrswx"><img src="/x.jpg" alt=""></a>
+  <a href="/title/gsrswx"><h3>ONE PIECE</h3></a>
+  <a href="/title/1052i5"><h3>ONE PIECE (Uncropped)</h3></a>
+  <a href="/title/bidu5m"><h3>One Piece Film: Strong World</h3></a>
+</div></body></html>`;
+
+const gotakuTitlePage = `<html><script>self.__next_f.push([1,"{\\"anilist_id\\":21,\\"name\\":\\"ONE PIECE\\"}"])</script>
+<iframe src="/embed/abc123"></iframe></html>`;
+
+const gotakuEmbedPage = `<html><video><source src="https://cdn.gotakuplay.nl/e/21/master.m3u8" type="application/x-mpegurl"></video></html>`;
+
+test('Gotaku search keeps named cards only, and ignores image-only links', () => {
+  const items = parseGotakuSearch(gotakuBrowse);
+  assert.deepEqual(items.map((item) => item.slug), ['gsrswx', '1052i5', 'bidu5m']);
+  assert.equal(items[0].title, 'ONE PIECE');
+  assert.equal(pickBestMatch(items, ['One Piece'])?.slug, 'gsrswx');
+});
+
+test('Gotaku title pages expose the AniList id, embed id and name', () => {
+  const info = parseGotakuTitle(gotakuTitlePage);
+  assert.equal(info.anilistId, 21);
+  assert.equal(info.embedId, 'abc123');
+  assert.equal(info.title, 'ONE PIECE');
+  assert.equal(parseGotakuEmbed(gotakuEmbedPage), 'https://cdn.gotakuplay.nl/e/21/master.m3u8');
+  assert.equal(parseGotakuEmbed('<html>no source</html>'), null);
+});
+
+test('Anime Nexus catalogue, series and stream payloads are read', () => {
+  assert.deepEqual(parseNexusCatalog({ data: [{ id: 7, slug: 'fool-night', name: 'Fool Night' }] }), [
+    { id: '7', slug: 'fool-night', title: 'Fool Night' },
+  ]);
+  assert.deepEqual(parseNexusSeries({ data: [{ id: 99, number: 3 }] }), [{ id: '99', number: 3 }]);
+  const stream = parseNexusStream({
+    data: {
+      hls: 'https://cdn.anime.nexus/hls/99/master.m3u8',
+      subtitles: [{ src: 'https://cdn.anime.nexus/subs/99.vtt', srcLang: 'English', label: 'English' }],
+      video_meta: { audio_languages: ['japanese'] },
+    },
+  });
+  assert.equal(stream.url, 'https://cdn.anime.nexus/hls/99/master.m3u8');
+  assert.equal(stream.subtitles[0].label, 'English');
+  assert.equal(stream.dubbed, false);
+  assert.equal(parseNexusStream({ data: { hls: 'not-a-stream' } }), null);
+});
+
+test('the playlist proxy rewrites segments, keys and variant playlists', () => {
+  const playlist = [
+    '#EXTM3U',
+    '#EXT-X-KEY:METHOD=AES-128,URI="key.bin"',
+    '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",URI="subs/en.m3u8"',
+    'low/index.m3u8',
+    'seg/0001.ts',
+    'https://cdn.gotakuplay.nl/abs/0002.ts',
+  ].join('\n');
+  const out = rewritePlaylist(playlist, 'https://cdn.gotakuplay.nl/e/21/master.m3u8', 'https://gotaku.to/');
+
+  assert.ok(out.startsWith('#EXTM3U'));
+  // Relative URIs resolve against the playlist, and every one goes through us.
+  assert.ok(!/^low\/index\.m3u8$/m.test(out), 'relative variant playlists are rewritten');
+  assert.match(out, /\/api\/hls\?u=https%3A%2F%2Fcdn\.gotakuplay\.nl%2Fe%2F21%2Flow%2Findex\.m3u8/);
+  assert.match(out, /u=https%3A%2F%2Fcdn\.gotakuplay\.nl%2Fe%2F21%2Fseg%2F0001\.ts/);
+  assert.match(out, /u=https%3A%2F%2Fcdn\.gotakuplay\.nl%2Fabs%2F0002\.ts/);
+  assert.match(out, /URI="\/api\/hls\?u=https%3A%2F%2Fcdn\.gotakuplay\.nl%2Fe%2F21%2Fkey\.bin/);
+  assert.match(out, /r=https%3A%2F%2Fgotaku\.to%2F/);
+});
+
+test('a referer-locked source is returned through the proxy, a free one is not', async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+
+  // Gotaku: search → title → embed, each serving the page shape we parse.
+  globalThis.fetch = async (raw) => {
+    const url = new URL(raw);
+    if (url.pathname === '/browse') return html(gotakuBrowse);
+    if (url.pathname === '/title/gsrswx') return html(gotakuTitlePage);
+    if (url.pathname === '/embed/abc123') return html(gotakuEmbedPage);
+    return refuse(`unexpected ${url.pathname}`);
+  };
+  const res = makeRes();
+  await handler({ url: '/?titles=One+Piece&ep=1&provider=gotaku&anilist=21', headers: { host: 'anime.test' } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.provider, 'gotaku');
+  assert.equal(res.payload.proxied, true);
+  assert.equal(res.payload.direct, 'https://cdn.gotakuplay.nl/e/21/master.m3u8');
+  assert.equal(
+    res.payload.url,
+    proxyPlaylistUrl('https://anime.test', 'https://cdn.gotakuplay.nl/e/21/master.m3u8', 'https://gotaku.to/'),
+  );
+
+  // AniZone needs no referer, so it stays direct.
+  globalThis.fetch = async (raw) => {
+    const url = new URL(raw);
+    if (url.pathname === '/anime') return html(searchPage);
+    return html(episodePage);
+  };
+  const direct = makeRes();
+  await handler({ url: '/?titles=Fool+Night&ep=1&provider=anizone', headers: { host: 'anime.test' } }, direct);
+  assert.equal(direct.payload.proxied, false);
+  assert.equal(direct.payload.url, 'https://suzaku.xin-cdn.xyz/c118c828/master.m3u8');
+});
+
+test("Gotaku's AniList id guard rejects the wrong season", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async (raw) => {
+    const url = new URL(raw);
+    if (url.pathname === '/browse') return html(gotakuBrowse);
+    return html(gotakuTitlePage); // declares anilist 21
+  };
+  const res = makeRes();
+  await handler({ url: '/?titles=One+Piece&ep=1&provider=gotaku&anilist=999', headers: { host: 'anime.test' } }, res);
+  assert.equal(res.statusCode, 502);
+  assert.ok(res.payload.tried.some((entry) => entry.reason === 'anilist-mismatch'));
+});
+
+test('the provider list is validated instead of trusted', async () => {
+  const res = makeRes();
+  await handler({ url: '/?titles=Fool+Night&ep=1&provider=../etc', headers: { host: 'anime.test' } }, res);
+  assert.equal(res.statusCode, 400);
+  assert.match(res.payload.error, /Unknown provider/);
 });

@@ -1,30 +1,35 @@
 import { Loader2, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { resolveExtraStream } from "@/lib/anizone";
+import { EXTRA_PROVIDERS, resolveExtraStream, type ExtraProvider } from "@/lib/anizone";
 
 // Server 3: plays a resolved HLS link directly in a native <video>, so there is
-// no iframe, no ad script and nothing to click through. Anything unexpected
+// no iframe, no ad script and nothing to click through. Each source can be
+// picked by hand, or left on Auto to try them in order. Anything unexpected
 // (no match, upstream blocked, manifest 4xx) falls back to Server 2, which
 // always has a working embed.
 export default function AniZonePlayer({
   animeId,
   episodeNumber,
   titles,
+  track,
   onFailure,
 }: {
   animeId: string;
   episodeNumber: number;
   titles: string[];
+  track: "sub" | "dub";
   onFailure: (message: string) => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const failure = useRef(onFailure);
   failure.current = onFailure;
   const [attempt, setAttempt] = useState(0);
+  const [provider, setProvider] = useState<ExtraProvider>("auto");
   const [status, setStatus] = useState<"loading" | "playing" | "error">("loading");
   const [message, setMessage] = useState("");
   const [source, setSource] = useState("");
   const titlesKey = titles.join("|");
+  const anilistId = Number(animeId) || null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,12 +56,15 @@ export default function AniZonePlayer({
         const stream = await resolveExtraStream({
           titles: titlesKey.split("|").filter(Boolean),
           episode: episodeNumber,
+          provider,
+          track,
+          anilistId,
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
         const element = video.current;
         if (!element) return;
-        setSource(stream.title ? `${stream.provider} · ${stream.title}` : stream.provider);
+        setSource(stream.title ? `${stream.label} · ${stream.title}` : stream.label);
 
         // A manifest that never produces a frame is the failure mode we care
         // about most, so start the clock before attaching.
@@ -96,10 +104,28 @@ export default function AniZonePlayer({
       if (watchdog) clearTimeout(watchdog);
       hls?.destroy();
     };
-  }, [animeId, episodeNumber, titlesKey, attempt]);
+  }, [animeId, episodeNumber, titlesKey, attempt, provider, track, anilistId]);
 
   return (
     <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <label htmlFor="server3-source" className="text-muted-foreground">
+          Source
+        </label>
+        <select
+          id="server3-source"
+          value={provider}
+          onChange={(event) => setProvider(event.target.value as ExtraProvider)}
+          className="bg-card border border-border rounded-lg px-3 py-2 text-foreground"
+        >
+          {EXTRA_PROVIDERS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <span className="text-muted-foreground">sub only on AniZone · Gotaku and Nexus carry dubs</span>
+      </div>
       <div className="relative">
         <video ref={video} controls playsInline className="w-full aspect-video bg-black rounded-xl" />
         {status === "loading" && (
@@ -113,7 +139,11 @@ export default function AniZonePlayer({
       {status === "error" && (
         <p role="alert" className="text-xs text-red-400">
           {message}{" "}
-          <button type="button" onClick={() => setAttempt((value) => value + 1)} className="underline inline-flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setAttempt((value) => value + 1)}
+            className="underline inline-flex items-center gap-1"
+          >
             <RotateCcw className="w-3 h-3" /> Try Server 3 again
           </button>
         </p>

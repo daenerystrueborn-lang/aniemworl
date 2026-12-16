@@ -222,47 +222,74 @@ domain per provider in `.env`.
 
 ---
 
-## 6. Implemented: Server 3
+## 6. Implemented: Server 3 with four sources
 
-The first source from this research is now wired up end to end. It is
-**AniZone primary, AnimeParadise fallback**, resolved server-side so the browser
-never touches either origin.
+The research is now wired up. One endpoint resolves a title + episode into a
+playable stream, trying four sources and returning whichever answers first.
+
+| Source | How the stream is exposed | Referer needed | Audio |
+| --- | --- | --- | --- |
+| **AniZone** | `vidstackPlayer(JSON.parse('…'))` blob on `/anime/{slug}/{ep}` → `master.m3u8` | no | sub |
+| **AnimeParadise** | JSON API for search/episodes → Next.js action returns `streamLink` → their `/m3u8?url=` proxy | no | sub |
+| **Gotaku** | `/browse?q=` search → `/title/{slug}?ep=n` → `/embed/{id}` → `<source src=…m3u8>` | **yes** | sub + dub |
+| **Anime Nexus** | JSON API `/anime/{feed}` → `/series/{id}` → `/stream/{id}` → `data.hls` + subtitle tracks | **yes** | sub/dub flagged |
 
 | Piece | File |
 | --- | --- |
 | Resolver (Vercel function + dev middleware) | `api/stream.js` |
+| Manifest proxy for referer-locked CDNs | `api/hls.js` |
 | Browser client | `src/lib/anizone.ts` |
-| Player (native HLS, no iframe) | `src/components/AniZonePlayer.tsx` |
+| Player (native HLS, source picker) | `src/components/AniZonePlayer.tsx` |
 | Server picker entry | `src/pages/watch.tsx` → `Server 3` |
 | CLI verification | `scripts/probe-stream.mjs` |
-| Tests (13) | `tests/server3.test.mjs` |
+| Tests (20) | `tests/server3.test.mjs` |
 
 ### Contract
 
 ```
-GET /api/stream?titles=<a|b|c>&ep=<n>&provider=auto|anizone|paradise
+GET /api/stream?titles=<a|b|c>&ep=<n>&track=sub|dub&anilist=<id>&provider=auto|anizone|gotaku|nexus|paradise
 
-200 { ok: true, provider: "anizone", url: "https://…/master.m3u8",
-      chapters: "https://…/chapters.vtt" | null, title: "…", slug: "…",
-      episode: 1, tried: [] }
+200 { ok: true, provider: "gotaku", label: "Gotaku",
+      url: "https://<us>/api/hls?u=…&r=…" | "https://cdn…/master.m3u8",
+      direct: "https://cdn…/master.m3u8", proxied: true,
+      chapters: null, subtitles: [], dubbed: false,
+      title: "ONE PIECE", slug: "gsrswx", episode: 1, track: "sub", tried: [] }
 
 502 { ok: false, error: "No source returned a stream for this episode",
-      tried: [ { provider: "anizone", reason: "challenge" },
-               { provider: "paradise", reason: "no-match" } ] }
+      tried: [ { provider: "anizone",  reason: "challenge" },
+               { provider: "paradise", reason: "no-match" },
+               { provider: "gotaku",   reason: "anilist-mismatch" },
+               { provider: "nexus",    reason: "catalog-unreachable" } ] }
 ```
 
-`reason` is the diagnostic: `search-fetch failed`, `challenge` (Cloudflare),
-`no-match`, `no-stream`, `no-episode`, `action-http-4xx`. That is what makes a
-blocked source obvious instead of looking like a broken player.
+`reason` values: `search-fetch failed`, `challenge` (Cloudflare), `no-match`,
+`no-stream`, `no-episode`, `anilist-mismatch`, `catalog-unreachable`,
+`action-http-4xx`. That is what makes a dead source obvious instead of looking
+like a broken player.
+
+### Why there is a second endpoint
+
+Gotaku and Anime Nexus lock their CDNs to a `Referer` header that a browser is
+not allowed to set. `/api/hls` fetches those manifests with the header, then
+rewrites every URI inside (`#EXT-X-KEY`, `#EXT-X-MAP`, `#EXT-X-MEDIA`, variant
+playlists and segments) back through itself. **Only manifests are proxied** —
+segments are rewritten to their direct CDN URLs, so no video bytes pass through
+a serverless function.
+
+It is not an open proxy: `u` must be https, its host must match the allowlist for
+that referer (`gotaku.to`, `gotakuplay.nl`, `anime.nexus`, `anizone.to`,
+`xin-cdn.xyz`, `animeparadise.moe`, extendable with `HLS_ALLOW_HOSTS`), and IP
+literals are rejected.
 
 ### Behaviour in the app
 
-- Choosing **Server 3** asks the resolver for the episode, then plays the
-  returned `.m3u8` through hls.js in a plain `<video>`. No iframe, no ad script,
-  no click shield.
+- **Server 3** has a Source dropdown: Auto (try all), AniZone, Gotaku, Anime
+  Nexus, AnimeParadise — so any one source can be tested on its own.
+- The current Sub/Dub choice is passed through; Gotaku and Nexus carry dubs.
 - Anything unexpected — no match, upstream blocked, manifest stalls for 25 s —
   shows the reason and switches to **Server 2**, which always has an embed.
-- Only `https` URLs are accepted, so an upstream cannot downgrade the page.
+- Gotaku pages state their AniList id, so a free-text search that lands on the
+  wrong season is rejected (`anilist-mismatch`) instead of playing the wrong show.
 
 ### How to verify against the live sites
 
@@ -270,10 +297,10 @@ This sandbox has no route to those hosts, so use a machine that does:
 
 ```
 node scripts/probe-stream.mjs "Fool Night" 1
-node scripts/probe-stream.mjs "One Piece" 3 anizone
-npm run dev      # then open the app and pick Server 3
+node scripts/probe-stream.mjs "One Piece" 1 gotaku
+npm run dev      # open the app, pick Server 3, choose a Source
 ```
 
-If AniZone reports `challenge` from a datacenter IP, that source needs a
-Cloudflare pass (the same constraint recorded for Gotaku), and AnimeParadise or
-the existing Server 2 carries playback meanwhile.
+Known limits: Anime Nexus only exposes recent/popular feeds, so older titles
+report `no-match`; AniZone is sub-only; Gotaku may need a Cloudflare pass from a
+datacenter IP, in which case the probe says `challenge`.
