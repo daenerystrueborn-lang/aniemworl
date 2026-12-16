@@ -193,12 +193,12 @@ export default function CharacterStrip() {
               onClick={() => setSelectedId(c.id)}
               className="shrink-0 w-24 sm:w-28 snap-start text-left group"
             >
-              <div className="aspect-square rounded-xl overflow-hidden border border-border bg-muted mb-1.5 relative">
+              <div className={`${c.image ? "" : "aspect-[3/4]"} rounded-xl overflow-hidden border border-border bg-muted mb-1.5 relative`}>
                 {c.image ? (
                   <img
                     src={c.image}
                     alt={c.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    className="block w-full h-auto group-hover:scale-105 transition-transform duration-300"
                     loading="lazy"
                   />
                 ) : null}
