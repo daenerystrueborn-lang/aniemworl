@@ -31,7 +31,7 @@ export function useEpisodeDownloads(animeId: string, title: string, titles: stri
       const url = quality === "auto" ? session.proxyHlsUrl : session.proxySelectedHlsUrl;
       const qualities = await fetchQualities(url, controller.signal);
       await downloadHls(qualities[0].url, `${title} - Episode ${ep} - ${track}`, (progress) => update({ busy: true, progress }), controller.signal);
-      update({ busy: false, message: "Download ready Your browser will save the file" });
+      update({ busy: false, message: "Download ready, your browser will save the file" });
     } catch (error) {
       update({ busy: false, message: error instanceof Error ? error.message.replace(/mirudl/gi, "Server 1") : "Download failed" });
     } finally {

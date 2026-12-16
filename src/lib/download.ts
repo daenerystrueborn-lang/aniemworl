@@ -25,7 +25,7 @@ async function getResponse(url: string, signal?: AbortSignal): Promise<Response>
     return response;
   } catch (error) {
     if (signal?.aborted) throw new DOMException("Download cancelled", "AbortError");
-    if (error instanceof TypeError) throw new Error("The video source blocked browser access This episode cannot be downloaded without a compatible server");
+    if (error instanceof TypeError) throw new Error("The video source blocked browser access, this episode cannot be downloaded without a compatible server");
     throw error;
   }
 }
@@ -57,7 +57,7 @@ export async function fetchQualities(url: string, signal?: AbortSignal): Promise
     }
   }
   if (lines.some((line) => line.startsWith("#EXT-X-STREAM-INF:"))) {
-    if (!variants.length) throw new Error("No downloadable quality is available Separate audio tracks are not supported in the browser");
+    if (!variants.length) throw new Error("No downloadable quality is available, separate audio tracks are not supported in the browser");
     return variants.sort((a, b) => b.bandwidth - a.bandwidth);
   }
   if (lines.some((line) => line.startsWith("#EXTINF:"))) return [{ label: "Available quality", url, bandwidth: 0 }];
@@ -149,7 +149,7 @@ export async function downloadHls(
         }
         parts[index] = segment;
         bytes += segment.byteLength;
-        if (bytes > 1024 * 1024 * 1024) throw new Error("This download is too large for browser memory A download server is needed");
+        if (bytes > 1024 * 1024 * 1024) throw new Error("This download is too large for browser memory, a download server is needed");
         done++;
         onProgress({ percent: Math.floor(done * 100 / segments.length), done, total: segments.length, bytesPerSecond: Math.round(bytes / Math.max((performance.now() - start) / 1000, 0.1)) });
       }

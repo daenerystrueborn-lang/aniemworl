@@ -164,7 +164,7 @@ export default function BecauseYouWatched() {
     <div className="space-y-3">
       <div>
         <h2 className="flex items-center gap-2 text-base font-bold text-foreground sm:text-lg"><Sparkles className="h-4 w-4 text-accent" />Because you watch</h2>
-        <p className="mt-1 text-xs text-muted-foreground">Recommendations match the genres of anime you’ve watched Select a title to reveal its list</p>
+        <p className="mt-1 text-xs text-muted-foreground">Recommendations match the genres of anime you’ve watched, select a title to reveal its list</p>
       </div>
       <div className="space-y-3">
         {recent.map(([id, entry]) => <RecommendationRow key={id} id={id} entry={entry} />)}

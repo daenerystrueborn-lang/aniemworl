@@ -62,7 +62,7 @@ function MangaChapterPanel({ seriesUrl, title }: { seriesUrl: string; title: str
       a.click();
       URL.revokeObjectURL(a.href);
     } catch {
-      alert("Could not download this chapter Please try again");
+      alert("Could not download this chapter, please try again");
     } finally {
       setDownloading(null);
     }
@@ -135,7 +135,7 @@ function NovelChapterPanel({ slug, title }: { slug: string; title: string }) {
       a.click();
       URL.revokeObjectURL(a.href);
     } catch {
-      alert("Could not download this chapter The source may have changed");
+      alert("Could not download this chapter, the source may have changed");
     } finally {
       setDownloading(null);
     }

@@ -189,8 +189,8 @@ export default function WatchlistPage() {
     <div className="min-h-screen pt-24 pb-20 px-4 max-w-6xl mx-auto">
       <h1 className="text-3xl font-bold">Your Watchlist</h1>
       <p className="text-sm text-muted-foreground mt-2">
-        Anime, movies and TV shows you plan to watch, together Browser saves stay on this
-        device; signed-in AniList anime plans also appear here Release checks
+        Anime, movies and TV shows you plan to watch, together, browser saves stay on this
+        device; signed-in AniList anime plans also appear here, release checks
         do not guarantee streams
       </p>
       <button
@@ -231,7 +231,7 @@ export default function WatchlistPage() {
         </div>
       ) : (
         <div className="rounded-xl border border-border p-8 mt-6 text-muted-foreground">
-          No saved titles yet Use “Plan to Watch” on upcoming releases or
+          No saved titles yet, use “Plan to Watch” on upcoming releases or
           detail pages{" "}
           <Link href="/home" className="text-accent underline">
             Explore titles

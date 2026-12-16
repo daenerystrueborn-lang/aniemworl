@@ -23,7 +23,7 @@ export default function SaveTitleButton({
     try {
       await saveEntry(item.id, "PLANNING", item.title, item.cover, "ANIME");
     } catch {
-      setError("Saved on this device, but AniList Library sync failed Please try again");
+      setError("Saved on this device, but AniList Library sync failed, please try again");
     } finally {
       setSyncing(false);
     }

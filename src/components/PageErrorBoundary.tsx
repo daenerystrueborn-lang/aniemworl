@@ -44,7 +44,7 @@ export default class PageErrorBoundary extends Component<
         <div role="alert" className="min-h-[60vh] pt-28 px-4 text-center">
           <h1 className="text-xl font-bold">This page could not load</h1>
           <p className="text-sm text-muted-foreground mt-3">
-            Something went wrong while rendering this page Your saved list is
+            Something went wrong while rendering this page, your saved list is
             kept in this browser
           </p>
           <div className="mt-5 flex justify-center gap-2">

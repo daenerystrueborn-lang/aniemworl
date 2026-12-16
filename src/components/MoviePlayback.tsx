@@ -36,7 +36,7 @@ export default function MoviePlayback({
   if (isError || !movie)
     return (
       <div role="alert" className="p-8 text-sm text-muted-foreground">
-        <p>Could not verify this movie’s release Playback is unavailable</p>
+        <p>Could not verify this movie’s release, playback is unavailable</p>
         <button
           onClick={() => void refetch()}
           className="text-accent underline mt-3"

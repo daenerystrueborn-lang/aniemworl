@@ -39,7 +39,7 @@ export default function AnimePage() {
       <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-bold">Browse Anime</h1>
         <p className="text-sm text-muted-foreground mt-2">
-          Find anime series and anime movies Filters are saved in the URL so
+          Find anime series and anime movies, filters are saved in the URL so
           you can share this view
         </p>
         <label className="block text-sm mt-5 max-w-md">
@@ -103,7 +103,7 @@ export default function AnimePage() {
           </div>
         ) : !visibleItems.length ? (
           <p className="py-12 text-muted-foreground">
-            No anime match these filters Try clearing a filter
+            No anime match these filters, try clearing a filter
           </p>
         ) : (
           <>
