@@ -97,7 +97,7 @@ export async function resolveExtraStream({
     response = await fetch(`${endpoint()}?${params.toString()}`, { signal, headers: { Accept: "application/json" } });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new Error("Could not reach Server 3, please try again");
+    throw new Error("Could not reach Server 5, please try again");
   }
 
   const data = (await response.json().catch(() => null)) as
@@ -115,12 +115,12 @@ export async function resolveExtraStream({
     | null;
 
   if (!response.ok || !data?.ok) {
-    const reason = typeof data?.error === "string" ? data.error : `Server 3 returned HTTP ${response.status}`;
+    const reason = typeof data?.error === "string" ? data.error : `Server 5 returned HTTP ${response.status}`;
     throw new Error(reason);
   }
 
   const streamUrl = validatedStreamUrl(data.url);
-  if (!streamUrl) throw new Error("Server 3 returned an unusable stream link");
+  if (!streamUrl) throw new Error("Server 5 returned an unusable stream link");
 
   return {
     provider: typeof data.provider === "string" ? data.provider : "unknown",

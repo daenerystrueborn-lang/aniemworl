@@ -208,7 +208,7 @@ test('the client asks our own endpoint and only accepts a resolved https stream'
   await assert.rejects(() => resolveExtraStream({ titles: ['Fool Night'], episode: 1 }), /unusable stream link/);
 
   globalThis.fetch = async () => { throw new Error('network down'); };
-  await assert.rejects(() => resolveExtraStream({ titles: ['Fool Night'], episode: 1 }), /Could not reach Server 3/);
+  await assert.rejects(() => resolveExtraStream({ titles: ['Fool Night'], episode: 1 }), /Could not reach Server 5/);
 });
 
 /* ── Gotaku, Anime Nexus and the playlist proxy ─────────────────── */

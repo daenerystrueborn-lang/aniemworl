@@ -15,6 +15,7 @@ import EpisodeDownload from "@/components/EpisodeDownload";
 import MiruPlayer from "@/components/MiruPlayer";
 import AniFamFallback from "@/components/AniFamFallback";
 import AniZonePlayer from "@/components/AniZonePlayer";
+import EmbedServerPlayer from "@/components/EmbedServerPlayer";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { exactMiruMatch, getMiruEpisodes, searchMiruTitles, normalizeTitle, type MiruTitle } from "@/lib/mirudl";
 import { exactTitleCandidates } from "@/lib/title-matching";
@@ -241,7 +242,7 @@ function IFramePlayer({ anilistId, episodeNumber, track, onTrackChange, onUseSer
       </div>
       <ShieldedEmbed
         src={"https://megaplay.buzz/stream/ani/" + encodeURIComponent(anilistId) + "/" + episodeNumber + "/" + track}
-        title={"Server 2, episode " + episodeNumber}
+        title={"Server 4, episode " + episodeNumber}
         frameKey={anilistId + "-" + episodeNumber + "-" + track + "-" + attempt}
         loading={loading}
         note="This source is a third-party player, our shield blocks its clicks so ads cannot take you away, playback continues under it"
@@ -249,12 +250,12 @@ function IFramePlayer({ anilistId, episodeNumber, track, onTrackChange, onUseSer
         onFailed={() => { if (timer.current) clearTimeout(timer.current); setLoading(false); setError(true); }}
         fallback={
           <button type="button" onClick={onUseServer1} className="w-full rounded-lg border border-border px-3 py-2 text-xs text-foreground">
-            Use Server 1 (our own player)
+            Use Server 2 (our own player)
           </button>
         }
       />
       <button onClick={() => { setLoading(false); setError(true); }} className="text-xs text-muted-foreground underline">Playback not working?</button>
-      {error && <p role="alert" className="text-xs text-red-400">Stream unavailable: Server 2 did not load <button type="button" className="underline" onClick={() => setAttempt((value) => value + 1)}>Try again</button> or choose Server 1</p>}
+      {error && <p role="alert" className="text-xs text-red-400">Stream unavailable: Server 4 did not load <button type="button" className="underline" onClick={() => setAttempt((value) => value + 1)}>Try again</button> or choose Server 2</p>}
     </div>
   );
 }
@@ -278,7 +279,7 @@ export default function WatchPage() {
   }, [id, search]);
   const [track, setTrack] = useState<"sub" | "dub">(() => readPlayerPreferences().track);
   const [failoverMessage, setFailoverMessage] = useState("");
-  const [playerMode, setPlayerMode] = useState<"mirudl" | "anifam" | "original" | "anizone">("mirudl");
+  const [playerMode, setPlayerMode] = useState<"vidsrc" | "mirudl" | "anifam" | "original" | "anizone">("vidsrc");
   const [chosenTitle, setChosenTitle] = useState<{ watchId: string; title: MiruTitle } | null>(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(`watch-title-${id}`) || "null");
@@ -333,6 +334,7 @@ export default function WatchPage() {
   });
 
   const titles = useMemo(() => [anime?.title.english, anime?.title.romaji, anime?.title.native].filter((name): name is string => Boolean(name)), [anime]);
+  const vidSrcMediaType: "movie" | "tv" = anime?.format === "MOVIE" || anime?.episodes === 1 ? "movie" : "tv";
   const manualQuery = manualSearch?.watchId === id ? manualSearch.query : "";
   const { data: miruMatches = [], isLoading: matching, isError: matchError, status: matchStatus, isFetching: searching, refetch: retryMatches } = useQuery({
     queryKey: ["mirudl-search", id, manualQuery, titles.join("|")],
@@ -375,11 +377,11 @@ export default function WatchPage() {
     staleTime: 10 * 60 * 1000,
   });
 
-  function changeServer(value: "mirudl" | "anifam" | "anizone" | "original") {
+  function changeServer(value: "vidsrc" | "mirudl" | "anifam" | "anizone" | "original") {
     setFailoverMessage("");
     if (value === "mirudl") {
       // Clear confirmed failures before re-enabling these queries, otherwise
-      // cached error state immediately sends the user back to Server 2.
+      // cached error state immediately sends the user back to the embed server.
       void queryClient.resetQueries({ queryKey: ["mirudl-search", id] });
       if (chosenMiru) void queryClient.resetQueries({ queryKey: ["mirudl-episodes", chosenMiru.id] });
     }
@@ -564,12 +566,14 @@ export default function WatchPage() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <label htmlFor="watch-source" className="text-muted-foreground">Server</label>
-              <select id="watch-source" value={playerMode} onChange={(e) => changeServer(e.target.value as "mirudl" | "anifam" | "anizone" | "original")} className="bg-card border border-border rounded-lg px-3 py-2 text-foreground">
-                <option value="mirudl">Server 1</option><option value="anifam">Server 1 (alternate)</option><option value="original">Server 2</option><option value="anizone">Server 3</option>
+              <select id="watch-source" value={playerMode} onChange={(e) => changeServer(e.target.value as "vidsrc" | "mirudl" | "anifam" | "anizone" | "original")} className="bg-card border border-border rounded-lg px-3 py-2 text-foreground">
+                <option value="vidsrc">Server 1 · VidSrc</option><option value="mirudl">Server 2 · MiruDL</option><option value="anifam">Server 3 · Alternate</option><option value="original">Server 4 · MegaPlay</option><option value="anizone">Server 5 · AniZone chain</option>
               </select>
             </div>
-            {failoverMessage && <p role="status" className="text-xs text-muted-foreground">{failoverMessage} <button onClick={() => changeServer("mirudl")} className="text-accent underline">Retry Server 1</button></p>}
-            {playerMode === "mirudl" ? (
+            {failoverMessage && <p role="status" className="text-xs text-muted-foreground">{failoverMessage} <button onClick={() => changeServer("mirudl")} className="text-accent underline">Retry Server 2</button></p>}
+            {playerMode === "vidsrc" ? (
+              <EmbedServerPlayer key={`vidsrc-${id}-${track}`} animeId={id} titles={titles} episodeNumber={currentEp} mediaType={vidSrcMediaType} track={track} onFailure={(message) => { setFailoverMessage(`${message}. Switched to Server 4`); setPlayerMode("original"); }} />
+            ) : playerMode === "mirudl" ? (
               <>
                 {matching && <p className="text-xs text-muted-foreground">Finding this anime on Server 1...</p>}
                 {matchError && <p role="alert" className="text-xs text-red-400">Could not search Server 1 <button onClick={() => retryMatches()} className="underline">Retry</button></p>}
@@ -592,7 +596,7 @@ export default function WatchPage() {
               </>
             ) : (
               <>
-                {playerMode === "anifam" ? <><div className="flex items-center gap-2 text-xs"><label htmlFor="anifam-track">Language</label><select id="anifam-track" value={track} onChange={(e) => setTrack(e.target.value as "sub" | "dub")} className="bg-card border border-border rounded-lg px-3 py-2"><option value="sub">Sub</option><option value="dub">Dub</option></select></div><AniFamFallback key={`${id}-${currentEp}-${track}`} animeId={id} malId={anime.malId} titles={titles} episodeNumber={currentEp} track={track} onFailure={() => { setFailoverMessage("Alternate sources could not be loaded, switched to Server 2"); setPlayerMode("original"); }} /></> : playerMode === "anizone" ? (<AniZonePlayer key={`anizone-${id}-${currentEp}-${track}`} animeId={id} episodeNumber={currentEp} titles={titles} track={track} onFailure={(message) => { setFailoverMessage(`${message}. Switched to Server 2`); setPlayerMode("original"); }} />) : <IFramePlayer anilistId={id} episodeNumber={currentEp} track={track} onTrackChange={setTrack} onUseServer1={() => changeServer("mirudl")} />}
+                {playerMode === "anifam" ? <><div className="flex items-center gap-2 text-xs"><label htmlFor="anifam-track">Language</label><select id="anifam-track" value={track} onChange={(e) => setTrack(e.target.value as "sub" | "dub")} className="bg-card border border-border rounded-lg px-3 py-2"><option value="sub">Sub</option><option value="dub">Dub</option></select></div><AniFamFallback key={`${id}-${currentEp}-${track}`} animeId={id} malId={anime.malId} titles={titles} episodeNumber={currentEp} track={track} onFailure={() => { setFailoverMessage("Alternate sources could not be loaded, switched to Server 4"); setPlayerMode("original"); }} /></> : playerMode === "anizone" ? (<AniZonePlayer key={`anizone-${id}-${currentEp}-${track}`} animeId={id} episodeNumber={currentEp} titles={titles} track={track} onFailure={(message) => { setFailoverMessage(`${message}. Switched to Server 4`); setPlayerMode("original"); }} />) : <IFramePlayer anilistId={id} episodeNumber={currentEp} track={track} onTrackChange={setTrack} onUseServer1={() => changeServer("mirudl")} />}
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <button type="button" onClick={handlePrev} disabled={!hasPrev} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Previous</button>
                   <button type="button" onClick={handleNext} disabled={!hasNext} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Next</button>
@@ -602,7 +606,7 @@ export default function WatchPage() {
               </>
             )}
 
-            {Object.keys(downloads.states).length > 0 && <p className="text-xs text-muted-foreground">Downloads use Server 1 and may not include separate subtitles</p>}
+            {Object.keys(downloads.states).length > 0 && <p className="text-xs text-muted-foreground">Downloads use Server 2 and may not include separate subtitles</p>}
             {Object.entries(downloads.states).map(([ep, state]) => <div key={ep} role="status" className="text-xs text-muted-foreground bg-card border border-border rounded-lg p-3 space-y-1">
               <p>Episode {ep}: {state.busy ? state.progress ? `${state.progress.percent}% (${state.progress.done}/${state.progress.total} segments) · ${formatSpeed(state.progress.bytesPerSecond)}` : "Preparing download..." : state.message}</p>
               {state.busy && <><progress className="w-full h-2 accent-accent" value={state.progress?.percent || 0} max={100} /><button type="button" className="underline" onClick={() => downloads.cancel(Number(ep))}>Cancel</button></>}
@@ -698,7 +702,7 @@ export default function WatchPage() {
                 <div className="text-center px-4">
                   <AlertCircle className="w-7 h-7 text-muted-foreground mx-auto mb-2" />
                   <p className="text-sm text-muted-foreground">No episode list available</p>
-                  <p className="text-xs text-muted-foreground mt-1">{playerMode === "mirudl" ? "Choose a matching title or switch to Server 2" : "Use the player controls to navigate"}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{playerMode === "mirudl" ? "Choose a matching title or switch to Server 4" : "Use the player controls to navigate"}</p>
                 </div>
               </div>
             ) : (

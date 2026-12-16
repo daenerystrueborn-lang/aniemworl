@@ -186,6 +186,15 @@ async function flush(ms = 30) {
     await new Promise((resolve) => setTimeout(resolve, ms));
   });
 }
+// VidSrc (Server 1) is the default now, so tests that exercise another server
+// pick it from the picker the same way a visitor would.
+async function pickServer(value) {
+  const select = document.querySelector("#watch-source");
+  select.value = value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  await flush(100);
+}
+
 async function click(element) {
   assert.ok(element, "click target exists");
   await act(async () =>
@@ -941,7 +950,7 @@ test("retrying Server 1 clears cached search errors before enabling the player a
     const url = new URL(raw, "https://site.test");
     if (url.pathname.includes("/api/catalog/search")) {
       searches++;
-      return searches <= 2
+      return searches <= 1
         ? Response.json({ error: "Server unavailable" }, { status: 503 })
         : Response.json({
             items: [{ id: "other", title: "Similar but not exact" }],
@@ -960,12 +969,12 @@ test("retrying Server 1 clears cached search errors before enabling the player a
   assert.equal(document.querySelector("#watch-source").value, "original");
   await click(
     [...document.querySelectorAll("button")].find(
-      (button) => button.textContent === "Retry Server 1",
+      (button) => button.textContent === "Retry Server 2",
     ),
   );
   await flush(80);
   await flush();
-  assert.ok(searches >= 3);
+  assert.ok(searches >= 2);
   assert.equal(document.querySelector("#watch-source").value, "mirudl");
   assert.match(document.body.textContent, /Select the matching title/);
 });
@@ -1263,6 +1272,8 @@ test("Server 1 failure tries verified AniFam backups and allows switching web pl
   };
   await show("watch", {}, [[["wiki-detail", "10"], detail], [["anime-seasons", "10"], []]]);
   await flush(150); await flush(100);
+  await pickServer("mirudl");
+  await flush(150); await flush(100);
   assert.equal(document.querySelector("#watch-source").value, "anifam");
   assert.doesNotMatch(document.body.textContent, /AniFam/i);
   assert.equal(document.querySelector('iframe[title^="Alternate player"]').src, "https://player.example/1");
@@ -1302,7 +1313,15 @@ test("the watch page still renders when a detail response omits titles, studios 
   assert.match(document.body.textContent, /Unknown Anime/);
   assert.equal(document.querySelector('a[href="/wiki/14719"]') !== null, true);
   assert.equal(document.querySelectorAll("#watch-season").length, 0);
-  assert.equal(document.querySelector("#watch-source").value, "mirudl");
+  // No titles at all means VidSrc cannot look anything up, but VidPlus keys off
+  // the AniList id we already have, so Server 1 stays and switches source
+  // instead of dropping the episode to Server 4.
+  assert.equal(document.querySelector("#watch-source").value, "vidsrc");
+  assert.equal(document.querySelector("#embed-source").value, "vidplus");
+  assert.match(
+    document.querySelector("iframe").getAttribute("src"),
+    /^https:\/\/player\.vidplus\.to\/embed\/anime\/14719\/1\?dub=false/,
+  );
 });
 
 test("third-party players sit behind our own shield and cannot navigate the page", async () => {

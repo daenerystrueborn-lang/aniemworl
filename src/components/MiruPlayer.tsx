@@ -112,7 +112,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
       if (activeAlternate) {
         skipAutoSubtitleLookup.current = true;
         setAlternate(null);
-        setSubtitleMessage("The alternate stream could not play, returned to Server 1");
+        setSubtitleMessage("The alternate stream could not play, returned to the main stream");
       } else {
         setError(message);
         failureRef.current(message);
@@ -124,10 +124,10 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
       clearTimeout(timer);
       setLoading(false);
     };
-    const onMediaError = () => { if (el.error) fail("Server 1 could not play this episode"); };
+    const onMediaError = () => { if (el.error) fail("Server 2 could not play this episode"); };
     el.addEventListener("canplay", onReady);
     el.addEventListener("error", onMediaError);
-    timer = setTimeout(() => { if (!ready) fail("Server 1 took too long to load"); }, 30_000);
+    timer = setTimeout(() => { if (!ready) fail("Server 2 took too long to load"); }, 30_000);
     const getSession = async (): Promise<MiruSession | null> => {
       if (activeAlternate) return { proxyHlsUrl: activeAlternate.url, proxySelectedHlsUrl: activeAlternate.url, downloadUrl: "", variants: [], selectedQuality: "Auto", subtitles: activeAlternate.subtitles };
       const original = await getMiruSession(episodeId, track, quality, controller.signal);
@@ -156,7 +156,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
         }
       } catch { /* Keep the original stream when no verified alternate is available. */ }
       finally { if (timer) clearTimeout(timer); controller.signal.removeEventListener("abort", abortLookup); lookup.abort(); }
-      if (!controller.signal.aborted) setSubtitleMessage("No selectable subtitle track was found, the video may have subtitles burned in, try Server 2 if needed");
+      if (!controller.signal.aborted) setSubtitleMessage("No selectable subtitle track was found, the video may have subtitles burned in, try another server if needed");
       return original;
     };
     getSession().then(async (result) => {
@@ -207,7 +207,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
           hls.subtitleTrack = subtitleTrackIndex(data.subtitleTracks, subtitle);
           hls.subtitleDisplay = subtitle !== "off";
         });
-        hls.on(Hls.Events.ERROR, (_event, data) => { if (data.fatal) fail("Server 1 could not play this episode"); });
+        hls.on(Hls.Events.ERROR, (_event, data) => { if (data.fatal) fail("Server 2 could not play this episode"); });
         hls.loadSource(src); hls.attachMedia(el);
       } else if (el.canPlayType("application/vnd.apple.mpegurl")) {
         const showSubtitles = () => {
@@ -221,7 +221,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
         el.addEventListener("loadedmetadata", showSubtitles, { once: true });
         removeMetadataListener = () => { el.removeEventListener("loadedmetadata", play); el.removeEventListener("loadedmetadata", showSubtitles); el.textTracks.removeEventListener("addtrack", showSubtitles); };
         el.load();
-      } else fail("This browser does not support Server 1 playback");
+      } else fail("This browser does not support Server 2 playback");
     }).catch((err) => { if (!controller.signal.aborted) fail(err instanceof Error ? err.message : "Server 1 could not load the episode"); });
     return () => {
       controller.abort(); clearTimeout(timer); removeMetadataListener(); removeProgressListeners();
