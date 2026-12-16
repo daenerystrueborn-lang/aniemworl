@@ -1,5 +1,5 @@
 /**
- * Third-party players (Server 2, AniFam web sources, movie/TV embeds) run in an
+ * Third-party players (hosted embeds, web fallbacks, movie/TV embeds) run in an
  * iframe we do not control.
  *
  * The ad shield in `ShieldedEmbed` is what keeps them from taking visitors

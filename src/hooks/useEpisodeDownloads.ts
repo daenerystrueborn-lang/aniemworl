@@ -33,7 +33,7 @@ export function useEpisodeDownloads(animeId: string, title: string, titles: stri
       await downloadHls(qualities[0].url, `${title} - Episode ${ep} - ${track}`, (progress) => update({ busy: true, progress }), controller.signal);
       update({ busy: false, message: "Download ready, your browser will save the file" });
     } catch (error) {
-      update({ busy: false, message: error instanceof Error ? error.message.replace(/mirudl/gi, "Server 1") : "Download failed" });
+      update({ busy: false, message: error instanceof Error ? error.message.replace(/mirudl/gi, "Server 3") : "Download failed" });
     } finally {
       if (controllers.current.get(ep) === controller) controllers.current.delete(ep);
     }

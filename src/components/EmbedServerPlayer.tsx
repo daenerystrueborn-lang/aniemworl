@@ -21,10 +21,12 @@ import {
 //   VidPlus — AniList id, anime only; the bare player, no lookup
 type Source = "vidsrc" | "vidbox" | "vidplus";
 
-const SOURCES: { value: Source; label: string }[] = [
-  { value: "vidsrc", label: "VidSrc" },
-  { value: "vidbox", label: "VidBox (anime, by AniList id)" },
-  { value: "vidplus", label: "VidPlus player (anime, bare embed)" },
+// Labels stay generic on purpose: the picker should read as "which server",
+// not "which provider we happen to be proxying this month".
+const SOURCES: { id: Source; label: string }[] = [
+  { id: "vidbox", label: "Source 1 · anime" },
+  { id: "vidsrc", label: "Source 2 · movies and TV" },
+  { id: "vidplus", label: "Source 3 · anime, alternate" },
 ];
 
 const HOSTS: Record<Source, readonly string[]> = {
@@ -51,7 +53,7 @@ export default function EmbedServerPlayer({
   const failure = useRef(onFailure);
   failure.current = onFailure;
   const anilistId = Number(animeId) || null;
-  const [source, setSource] = useState<Source>("vidsrc");
+  const [source, setSource] = useState<Source>("vidbox");
   const [target, setTarget] = useState<VidSrcTarget | null>(null);
   const [hosts, setHosts] = useState<string[]>([...VIDSRC_HOSTS]);
   const [host, setHost] = useState<string>(VIDSRC_HOSTS[0]);
@@ -136,31 +138,37 @@ export default function EmbedServerPlayer({
         </label>
         <select
           id="embed-source"
-          value={source}
-          onChange={(event) => setSource(event.target.value as Source)}
+          value={String(SOURCES.findIndex((option) => option.id === source) + 1)}
+          onChange={(event) => setSource(SOURCES[Number(event.target.value) - 1].id)}
           className="bg-card border border-border rounded-lg px-3 py-2 text-foreground"
         >
-          {SOURCES.filter((option) => option.value === "vidsrc" || canUseAniListSource).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          {SOURCES.map((option, index) => ({ option, index }))
+            .filter(({ option }) => option.id === "vidsrc" || canUseAniListSource)
+            .map(({ option, index }) => (
+              <option key={option.id} value={String(index + 1)}>
+                {option.label}
+              </option>
+            ))}
         </select>
-        <label htmlFor="embed-mirror" className="text-muted-foreground">
-          Mirror
-        </label>
-        <select
-          id="embed-mirror"
-          value={host}
-          onChange={(event) => setHost(event.target.value)}
-          className="bg-card border border-border rounded-lg px-3 py-2 text-foreground"
-        >
-          {hosts.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+        {hosts.length > 1 && (
+          <>
+            <label htmlFor="embed-mirror" className="text-muted-foreground">
+              Mirror
+            </label>
+            <select
+              id="embed-mirror"
+              value={String(hosts.indexOf(host))}
+              onChange={(event) => setHost(hosts[Number(event.target.value)])}
+              className="bg-card border border-border rounded-lg px-3 py-2 text-foreground"
+            >
+              {hosts.map((name, index) => (
+                <option key={name} value={String(index)}>
+                  {`Mirror ${index + 1}`}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         {target && <span className="text-muted-foreground">{target.title}</span>}
       </div>
 
@@ -192,12 +200,12 @@ export default function EmbedServerPlayer({
       {status === "ready" && src && (
         <ShieldedEmbed
           src={src}
-          title={`Server 1 · ${source === "vidplus" ? "VidPlus" : source === "vidbox" ? "VidBox" : "VidSrc"} · episode ${episodeNumber}`}
+          title={`Server 1 · episode ${episodeNumber}`}
           frameKey={`embed-${source}-${host}-${target?.tmdbId ?? anilistId}-${target?.season ?? "picker"}-${episodeNumber}-${track}`}
           note={
             source === "vidsrc"
               ? "Server 1 plays through a hosted player, which keeps its own subtitles and next-episode handling."
-              : "This source keys off the AniList id, so no lookup was needed — it brings its own episode list and Sub/Dub switch. If the frame stays blank, switch Source."
+              : "This source needs no title lookup — it brings its own episode list and Sub/Dub switch. If the frame stays blank, switch Source."
           }
           onFailed={() => failure.current("This mirror did not load the episode")}
           fallback={

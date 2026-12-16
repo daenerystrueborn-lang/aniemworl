@@ -1,4 +1,4 @@
-// Client side of Server 3. The browser only ever talks to our own endpoints
+// Client side of Server 5. The browser only ever talks to our own endpoints
 // (`/api/stream`, plus `/api/hls` for referer-locked manifests), which resolve
 // the title server-side — see api/stream.js.
 
@@ -124,7 +124,7 @@ export async function resolveExtraStream({
 
   return {
     provider: typeof data.provider === "string" ? data.provider : "unknown",
-    label: typeof data.label === "string" ? data.label : "Server 3",
+    label: typeof data.label === "string" ? data.label : "Server 5",
     url: streamUrl,
     title: typeof data.title === "string" ? data.title : null,
     chapters: typeof data.chapters === "string" ? data.chapters : null,

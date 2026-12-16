@@ -341,16 +341,26 @@ gave us, and rejects anything below a 60% match. Then:
 
 ### Server numbering
 
-| # | Source | Why |
-| --- | --- | --- |
-| 1 | **VidSrc** | default; embed, no scraping, plays scripts we cannot reach |
-| 2 | MiruDL | our backend, native HLS, best quality control |
-| 3 | Alternate | backend fallback (AniFam) |
-| 4 | MegaPlay | embed fallback |
-| 5 | AniZone chain | the scraper chain from §6, kept for breadth |
+| # | Internal key | What it is | Why it sits here |
+| --- | --- | --- | --- |
+| 1 | `vidsrc` | hosted player (**VidBox** default source) | plays without any scraping; anime needs only the AniList id |
+| 2 | `original` | hosted embed fallback (MegaPlay) | same class of player, different library |
+| 3 | `mirudl` | our backend, native HLS | best quality control, but a backend we have to keep alive |
+| 4 | `anifam` | backend fallback | second backend |
+| 5 | `anizone` | the scraper chain from §6 | breadth, and it streams direct HLS |
 
-Provider names for our own backends stay out of the picker (the existing tests
-enforce that), so Server 3 reads "Alternate" rather than the provider's name.
+**Naming policy (2026-12).** The picker shows numbers only — `Server 1…5`,
+`Source 1…3`, `Mirror 1…3`. Provider names never reach the DOM: the select
+*values* are numbers too, and the internal keys above live behind
+`src/lib/servers.ts`. A test walks the rendered watch page and fails if any of
+VidSrc/VidBox/VidPlus/MiruDL/MegaPlay/AniZone/AniFam/Gotaku/Nexus appears in it.
+This replaced the old "Server 3 · Alternate" compromise, which still leaked one
+name.
+
+Server 1's source order is chosen for reliability, not equality: source 1 is the
+AniList-keyed episode page (no lookup, verified to answer), source 2 is the
+TMDB-keyed embed for movies and TV, source 3 is the AniList-keyed bare player
+(unconfirmed host, kept as an alternate).
 
 ### Tests
 
@@ -414,3 +424,40 @@ shapes for all three sources, TMDB scoring, and every failure message.
 Server-agnostic UI tests drive the picker through a `pickServer` helper; a partial
 detail response (no titles) now keeps Server 1 on the VidBox source instead of
 handing off to Server 4.
+
+## 9. Why there is no full ad blocker in the page
+
+Asked directly, so recorded: the site already ships the strongest ad protection a
+web page can apply to someone else's player, and no browser extension is needed
+for it.
+
+**What we do.** `ShieldedEmbed` puts a transparent layer over every third-party
+frame that swallows clicks. An ad overlay inside the frame needs a real user
+gesture to open a page, a popup or a redirect, and it never gets one. Players that
+need a click to start get a 20-second "unlock controls" window, then the shield
+re-arms on its own. The frame is also given a narrow permissions policy
+(`autoplay; fullscreen; picture-in-picture; encrypted-media`).
+
+**What a page cannot do.** Everything an ad blocker actually blocks happens at the
+network layer: it cancels requests to ad hosts, strips scripts and cosmetics on
+the page it is filtering. A cross-origin iframe is a separate browsing context —
+our JavaScript cannot read its DOM, cancel its requests, or list its resources.
+So in-frame pre-rolls, banners inside the player, and third-party beacons are out
+of reach no matter how much code we add.
+
+**The two mechanisms that would work, and why we do not use them.**
+
+1. `sandbox` on the iframe (no `allow-popups`, no `allow-top-navigation`). Tried
+   and reverted: several players detect the attribute and refuse to play at all,
+   which is the black-video failure from earlier rounds. The click shield buys the
+   same protection without the breakage.
+2. Proxy the player's HTML through our own server and rewrite the ad scripts out.
+   That is realistically what an ad blocker's extension does, and it is fragile:
+   the players are JS apps that build their own requests, the video CDNs check
+   origin and referer, and every upstream change breaks the rewrite. It would also
+   put their traffic (and their legal exposure) on our domain.
+
+**The honest alternative.** Our own players stream direct HLS, so they have no ads
+by construction: no iframe, no ad network, nothing to shield. When the native path
+works for a title it is strictly better than any embed, which is why Server 3 and
+Server 5 exist even though the hosted embeds are more reliable overall.

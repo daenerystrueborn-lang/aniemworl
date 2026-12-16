@@ -186,11 +186,14 @@ async function flush(ms = 30) {
     await new Promise((resolve) => setTimeout(resolve, ms));
   });
 }
-// VidSrc (Server 1) is the default now, so tests that exercise another server
+// Server 1 is the default now, so tests that exercise another server
 // pick it from the picker the same way a visitor would.
+const SERVER_KEYS = ["vidsrc", "original", "mirudl", "anifam", "anizone"];
 async function pickServer(value) {
   const select = document.querySelector("#watch-source");
-  select.value = value;
+  // The select carries numbers, so map the mode back the way a visitor would
+  // read it off the picker.
+  select.value = String(SERVER_KEYS.indexOf(value) + 1);
   select.dispatchEvent(new Event("change", { bubbles: true }));
   await flush(100);
 }
@@ -928,7 +931,7 @@ test("the player has a skip forward ten seconds control", async () => {
   assert.equal(video.currentTime, 110);
 });
 
-test("retrying Server 1 clears cached search errors before enabling the player again", async () => {
+test("retrying Server 3 clears cached search errors before enabling the player again", async () => {
   history.replaceState({}, "", "/watch/10");
   const detail = {
     id: 10,
@@ -966,16 +969,16 @@ test("retrying Server 1 clears cached search errors before enabling the player a
   ]);
   await flush(80);
   await flush();
-  assert.equal(document.querySelector("#watch-source").value, "original");
+  assert.equal(document.querySelector("#watch-source").value, "2");
   await click(
     [...document.querySelectorAll("button")].find(
-      (button) => button.textContent === "Retry Server 2",
+      (button) => button.textContent === "Retry Server 3",
     ),
   );
   await flush(80);
   await flush();
   assert.ok(searches >= 2);
-  assert.equal(document.querySelector("#watch-source").value, "mirudl");
+  assert.equal(document.querySelector("#watch-source").value, "3");
   assert.match(document.body.textContent, /Select the matching title/);
 });
 
@@ -1250,6 +1253,36 @@ test("the home page includes the latest releases row", async () => {
   assert.ok(document.querySelector('button[aria-label="Hentai (18+)"]') || [...document.querySelectorAll("button")].some((button) => button.textContent.includes("Hentai (18+)")));
 });
 
+test("the server picker exposes numbers and capabilities, never provider names", async () => {
+  history.replaceState({}, "", "/watch/16");
+  const detail = { id: 16, malId: 16, title: { english: "Honey and Clover", display: "Honey and Clover" }, status: "FINISHED", format: "TV", episodes: 24, genres: [], studios: [], relations: [], description: "", cover: "", banner: "", startDate: null };
+  globalThis.fetch = async (raw) => {
+    throw new Error(`Unexpected request: ${raw}`);
+  };
+  await show("watch", {}, [
+    [["wiki-detail", "16"], detail],
+    [["anime-seasons", "16"], []],
+  ]);
+  await flush(80);
+  await flush();
+
+  const servers = [...document.querySelectorAll("#watch-source option")].map((option) => option.textContent.trim());
+  assert.deepEqual(servers, ["Server 1", "Server 2", "Server 3", "Server 4", "Server 5"]);
+
+  // Anime sources are keyed by the AniList id, so no lookup should be needed
+  // and source 1 should be mounted straight away.
+  assert.equal(document.querySelector("#embed-source").value, "1");
+  assert.equal(
+    document.querySelector("iframe").getAttribute("src"),
+    "https://vidbox.ac/watch/anime/16?ep=1",
+  );
+
+  const exposed = document.body.innerHTML;
+  for (const name of ["VidSrc", "VidBox", "VidPlus", "vidplus", "vidsrc", "MiruDL", "Miru", "MegaPlay", "AniZone", "AniFam", "Gotaku", "Nexus"]) {
+    assert.equal(exposed.includes(name), false, `${name} must not be exposed in the UI`);
+  }
+});
+
 test("Server 1 failure tries verified AniFam backups and allows switching web players", async () => {
   history.replaceState({}, "", "/watch/10");
   const detail = { id: 10, malId: 80, title: { english: "Example", display: "Example" }, status: "FINISHED", format: "TV", episodes: 1, genres: [], studios: [], relations: [], description: "", cover: "", banner: "", startDate: null };
@@ -1274,7 +1307,7 @@ test("Server 1 failure tries verified AniFam backups and allows switching web pl
   await flush(150); await flush(100);
   await pickServer("mirudl");
   await flush(150); await flush(100);
-  assert.equal(document.querySelector("#watch-source").value, "anifam");
+  assert.equal(document.querySelector("#watch-source").value, "4");
   assert.doesNotMatch(document.body.textContent, /AniFam/i);
   assert.equal(document.querySelector('iframe[title^="Alternate player"]').src, "https://player.example/1");
   assert.equal(requests[1].serverIndex, 1);
@@ -1316,8 +1349,8 @@ test("the watch page still renders when a detail response omits titles, studios 
   // No titles at all means VidSrc cannot look anything up, but the AniList
   // sources need only the id we already have, so Server 1 stays and switches
   // source instead of dropping the episode to Server 4.
-  assert.equal(document.querySelector("#watch-source").value, "vidsrc");
-  assert.equal(document.querySelector("#embed-source").value, "vidbox");
+  assert.equal(document.querySelector("#watch-source").value, "1");
+  assert.equal(document.querySelector("#embed-source").value, "1");
   assert.equal(
     document.querySelector("iframe").getAttribute("src"),
     "https://vidbox.ac/watch/anime/14719?ep=1",
