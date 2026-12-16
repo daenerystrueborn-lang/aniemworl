@@ -124,10 +124,10 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
       clearTimeout(timer);
       setLoading(false);
     };
-    const onMediaError = () => { if (el.error) fail("Server 2 could not play this episode"); };
+    const onMediaError = () => { if (el.error) fail("Server 3 could not play this episode"); };
     el.addEventListener("canplay", onReady);
     el.addEventListener("error", onMediaError);
-    timer = setTimeout(() => { if (!ready) fail("Server 2 took too long to load"); }, 30_000);
+    timer = setTimeout(() => { if (!ready) fail("Server 3 took too long to load"); }, 30_000);
     const getSession = async (): Promise<MiruSession | null> => {
       if (activeAlternate) return { proxyHlsUrl: activeAlternate.url, proxySelectedHlsUrl: activeAlternate.url, downloadUrl: "", variants: [], selectedQuality: "Auto", subtitles: activeAlternate.subtitles };
       const original = await getMiruSession(episodeId, track, quality, controller.signal);
@@ -207,7 +207,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
           hls.subtitleTrack = subtitleTrackIndex(data.subtitleTracks, subtitle);
           hls.subtitleDisplay = subtitle !== "off";
         });
-        hls.on(Hls.Events.ERROR, (_event, data) => { if (data.fatal) fail("Server 2 could not play this episode"); });
+        hls.on(Hls.Events.ERROR, (_event, data) => { if (data.fatal) fail("Server 3 could not play this episode"); });
         hls.loadSource(src); hls.attachMedia(el);
       } else if (el.canPlayType("application/vnd.apple.mpegurl")) {
         const showSubtitles = () => {
@@ -221,8 +221,8 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
         el.addEventListener("loadedmetadata", showSubtitles, { once: true });
         removeMetadataListener = () => { el.removeEventListener("loadedmetadata", play); el.removeEventListener("loadedmetadata", showSubtitles); el.textTracks.removeEventListener("addtrack", showSubtitles); };
         el.load();
-      } else fail("This browser does not support Server 2 playback");
-    }).catch((err) => { if (!controller.signal.aborted) fail(err instanceof Error ? err.message : "Server 1 could not load the episode"); });
+      } else fail("This browser does not support Server 3 playback");
+    }).catch((err) => { if (!controller.signal.aborted) fail(err instanceof Error ? err.message : "Server 3 could not load the episode"); });
     return () => {
       controller.abort(); clearTimeout(timer); removeMetadataListener(); removeProgressListeners();
       el.removeEventListener("canplay", onReady); el.removeEventListener("error", onMediaError);
@@ -314,7 +314,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
             {!hasNext && <p className="text-xs text-white/60">You've reached the latest available episode</p>}
           </div>
         )}
-        {loading && <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 gap-2 text-muted-foreground"><Loader2 className="w-8 h-8 animate-spin" /><span className="text-xs">Loading Server 1...</span></div>}
+        {loading && <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 gap-2 text-muted-foreground"><Loader2 className="w-8 h-8 animate-spin" /><span className="text-xs">Loading Server 3...</span></div>}
         {!episodeId && <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground px-4 text-center">Select a matching title and episode to play</div>}
       </div>
       {track === "sub" && <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -324,7 +324,7 @@ export default function MiruPlayer({ episodeId, episodeNumber, title, onPrev, on
       {track === "sub" && (subtitleMessage || fileMessage) && <p role="status" className="text-xs text-muted-foreground">{fileMessage || subtitleMessage}</p>}
       {resumeMessage && <p role="status" className="text-xs text-muted-foreground">{resumeMessage} · Position is saved on this browser</p>}
       {storageWarning && <p role="status" className="text-xs text-yellow-400">{storageWarning}</p>}
-      {error && <div role="alert" className="text-sm text-red-400"><p className="flex gap-2 items-start"><AlertCircle className="w-4 h-4 shrink-0" />Stream unavailable: {error}</p><button onClick={() => setAttempt(value => value + 1)} className="mt-2 underline">Retry Server 1</button></div>}
+      {error && <div role="alert" className="text-sm text-red-400"><p className="flex gap-2 items-start"><AlertCircle className="w-4 h-4 shrink-0" />Stream unavailable: {error}</p><button onClick={() => setAttempt(value => value + 1)} className="mt-2 underline">Retry Server 3</button></div>}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <button type="button" onClick={onPrev} disabled={!hasPrev} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Previous</button>
         <button type="button" onClick={onNext} disabled={!hasNext} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Next</button>

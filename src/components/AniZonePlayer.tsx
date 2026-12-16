@@ -5,7 +5,7 @@ import { EXTRA_PROVIDERS, resolveExtraStream, type ExtraProvider } from "@/lib/a
 // Server 5: plays a resolved HLS link directly in a native <video>, so there is
 // no iframe, no ad script and nothing to click through. Each source can be
 // picked by hand, or left on Auto to try them in order. Anything unexpected
-// (no match, upstream blocked, manifest 4xx) falls back to Server 4, which
+// (no match, upstream blocked, manifest 4xx) falls back to Server 2, which
 // always has a working embed.
 export default function AniZonePlayer({
   animeId,
@@ -124,7 +124,7 @@ export default function AniZonePlayer({
             </option>
           ))}
         </select>
-        <span className="text-muted-foreground">sub only on AniZone · Gotaku and Nexus carry dubs</span>
+        <span className="text-muted-foreground">this server carries subs only; other servers have dubs</span>
       </div>
       <div className="relative">
         <video ref={video} controls playsInline className="w-full aspect-video bg-black rounded-xl" />
@@ -149,7 +149,7 @@ export default function AniZonePlayer({
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Server 5 streams the video directly, so it has no ads and no iframe.{source ? ` Source: ${source}.` : ""}
+        This server streams the video directly, so it has no ads and no iframe.
       </p>
     </div>
   );
