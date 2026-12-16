@@ -1,0 +1,221 @@
+# Streaming source research — EverythingMoe anime section (v2)
+
+Date: 2026-12-16 · `everythingmoe.com/section/anime` lists **109** anime streaming
+sites. This is the expanded shortlist of sources whose **API is actually
+reachable**, grouped by how much work each needs.
+
+Two rules of evidence used below:
+
+- **Verified** = I called the endpoint from here and got real data back.
+- **Contract extracted** = the endpoint set was read out of working, maintained
+  scraper code (cloned from GitHub), so the paths/shapes are exact even though
+  the host blocks this sandbox's IP.
+
+The sandbox has no browser, so anything needing POST or a JS bundle is resolved
+through the scraper sources rather than guesswork.
+
+---
+
+## 1. The single most important finding
+
+Three independent, actively maintained aggregators (Anivexa-API, whoapi, Kuhi)
+all expose **the same response shape**. That shape is the thing to standardise
+on in our backend, because every provider below can feed it:
+
+```ts
+type StreamServer = {
+  name: string;        // "AniZone Sub"
+  type: "sub" | "dub";
+  quality: string;     // "1080p"
+  url: string;         // direct .m3u8 / .mp4, or "" when embed-only
+  embed: string;       // iframe page when the stream self-decrypts
+  referer: string;     // REQUIRED by several CDNs — must be sent when fetching
+  subtitles: { lang: string; url: string }[];
+};
+type ResolveResult = { servers: StreamServer[]; intro: {start,end} | null; outro: {start,end} | null };
+```
+
+Every provider is keyed by **AniList ID** (or title, for the ones with no ID
+map) — which is what our app already has. `api.ani.zip` is used inside those
+scrapers purely for AniList → site-ID mapping and is worth adopting too.
+
+---
+
+## 2. Verified live (usable today)
+
+### 2.1 Megaplay — iframe, AniList/MAL keyed ✅ active
+
+Docs: `https://megaplay.buzz/api`
+
+| Purpose | URL |
+| --- | --- |
+| AniList + episode | `https://megaplay.buzz/stream/ani/{anilistId}/{ep}/{sub\|dub}` |
+| MAL + episode | `https://megaplay.buzz/stream/mal/{malId}/{ep}/{sub\|dub}` |
+| Catalog episode id | `https://megaplay.buzz/stream/s-2/{episode_embed_id}/{sub\|dub}` |
+
+- Already our Server 2. `postMessage` events (`time`, `complete`, `error`,
+  `watching-log`) are available for auto-next + progress saving.
+- Keep it client-side: from a datacenter IP it answers *“Playback failed…
+  your ISP may be blocking our servers (232011)”*.
+
+### 2.2 Anikoto API — JSON catalog + episode list ✅ verified
+
+| Purpose | URL |
+| --- | --- |
+| Paged catalogue (10,940 titles) | `GET https://anikotoapi.site/recent-anime?page=1&per_page=20` |
+| Series + every episode | `GET https://anikotoapi.site/series/{id}` |
+
+`/series/{id}` returns per-episode `episode_embed_id` **and both audio tracks**:
+
+```json
+{"ok":true,"data":{"anime":{"id":10606,"mal_id":"2612"},
+ "episodes":[{"number":1,"episode_embed_id":"591782",
+  "embed_url":{"sub":"https://megaplay.buzz/stream/s-2/591782/sub",
+               "dub":"https://megaplay.buzz/stream/s-2/591782/dub"}}]}}
+```
+
+No search endpoint; **60 req / IP / 120 s**; docs say server-side only → cache it.
+
+### 2.3 AnimeParadise — clean JSON + own HLS proxy ✅ verified
+
+`api.animeparadise.moe` answers plain GETs with **no auth** (tested from here):
+
+```json
+GET https://api.animeparadise.moe/search?q=naruto&v=1
+{"success":true,"error":null,"data":[{"_id":"6ICnxe6m3XcIBf5E",
+  "title":"Boruto: Naruto Next Generations","link":"boruto-naruto-next-generations",
+  "episodes":293,"rate":"62.82","animeSeason":{"season":"Spring","year":2017},
+  "posterImage":{"large":"https://s4.anilist.co/…"}}]}
+
+GET https://api.animeparadise.moe/anime/6ICnxe6m3XcIBf5E/episode?v=1
+{"success":true,"data":[{"_id":"66a25036c38c9b9594008b18","number":"1",
+  "title":"Boruto Uzumaki!","uid":"eba80124-4c48-4bb7-bbc1-ef1884ae9794",
+  "origin":"6ICnxe6m3XcIBf5E","image":"https://image.tmdb.org/…","views":55}]}
+```
+
+Playback (the only awkward part): a **Next.js server action** POST
+
+```
+POST https://www.animeparadise.moe/watch/{uid}?origin={seriesId}
+body: [uid, origin]        headers: Accept: text/x-component
+                           Next-Action: 60edb8d72ddf7f3fdfbfc1303642e4829b0825ddef
+→ response contains "streamLink":"…"
+→ play https://stream.animeparadise.moe/m3u8?url=<that link>    (their HLS proxy, no CORS fight)
+```
+
+Sub-only, no soft subs, and the `Next-Action` id is build-specific → pin it in
+config and expect to refresh it occasionally.
+
+---
+
+## 3. Contract extracted — these give a **raw m3u8** (best fit for our player)
+
+This is the important group: a direct HLS URL means **no iframe, no ads, no
+click shield, no sandbox problems** — it runs in our existing native
+`MiruPlayer` + hls.js stack.
+
+### 3.1 AniZone (`anizone.to`) — direct m3u8 from a page blob
+
+```
+search  : GET https://anizone.to/anime?search=<title with + for spaces>
+          HTML contains  JSON.parse('[{"slug":"jnwmayks","main_title":"Fool Night",
+                            "episode_count":12,"start_year":2026,"type":"Web"}]')
+
+episode : GET https://anizone.to/anime/{slug}/{n}
+          HTML contains  vidstackPlayer(JSON.parse('{"src":"https:\/\/…\/master.m3u8", … }'))
+          → unescape \/ → that is the playable master playlist
+          → also surfaces a chapters.vtt track
+```
+
+- Self-hosted catalogue, server-rendered, **no auth, no JS needed** — the only
+  hard part is the JSON-inside-JS-string decoding (two `JSON.parse`s).
+- Sub only; no subtitle tracks (chapters.vtt is intro-skip markers, not subs).
+
+### 3.2 Gotaku (`gotaku.to`) — direct m3u8, AniList IDs in the page
+
+```
+title   : GET https://gotaku.to/title/{slug}?ep={n}
+          HTML contains  "anilist_id":<number>   → perfect AniList mapping
+                         src="/embed/{embedId}"
+
+embed   : GET https://gotaku.to/embed/{embedId}
+          HTML contains  <source src="https://…/….m3u8" type="application/x-mpegurl">
+          → send Referer: https://gotaku.to/ when pulling the manifest
+```
+
+- Own encodes, has **both SUB and DUB** rows in its listings.
+- Behind Cloudflare → needs FlareSolverr or a real-browser UA for the HTML GETs.
+- Slugs are short opaque ids (`a0izj6`), so the catalogue has to be crawled once
+  and indexed by `anilist_id` (that is what the working scraper does).
+
+### 3.3 Anime Nexus (`api.anime.nexus`) — cleanest JSON of the lot
+
+```
+GET https://api.anime.nexus/anime/{featured|popular|latest|recent|seasonal}
+    → {"data":[{"id":…,"slug":…,"name":…,"name_alt":…}]}
+GET https://api.anime.nexus/series/{id}   → {"data":[{"id":…,"number":1,…}]}
+GET https://api.anime.nexus/stream/{episodeId} → {"data":{…playable…}}
+```
+
+No auth, plain JSON, tiny payloads. Blocked from this IP (so: **unverified but
+contract is exact**), and it is IP-sensitive by reputation — test from Railway
+before committing to it.
+
+---
+
+## 4. Reachable but weaker / more work
+
+| Site | Endpoint base | Notes |
+| --- | --- | --- |
+| **AnimeOnsen** | `https://api.animeonsen.xyz/v4/search` (public); rest of `/v4/*` is 401 | Returns **DASH `.mpd`, not m3u8** → needs dash.js. Requires modern Chrome UA + `Referer`. **No subtitles at all.** IP-sensitive. |
+| **AniHQ** | `https://anihq.cc` | HTML scraping, Cloudflare |
+| **AnimeGG** | `https://www.animegg.org` | HTML scraping, mp4 |
+| **KickAssAnime** | `https://kaa.lt` → streams on `https://hls.krussdomi.com` | HLS, but heavy anti-bot |
+| **Mmani** | `https://mmani.com`, player `https://play.anien.top` | embed player |
+| **ani.pm** | embed host `https://embed.settlar.io` | SPA; embeds are the only stable surface |
+| **Re:Anime** | `https://reanime.to` → `https://flixcloud.cc` | self-decrypting iframe (needs browser) |
+| **Aniwaves** | `https://aniwaves.ru` → `https://play.echovideo.ru` | embed player |
+| **Senshi** | `https://senshi.to` → `https://chad.anidap.lol` | embed player |
+| **AnimeHeaven** | `https://animeheaven.me` | direct mp4 but obfuscated slugs (`anime.php?0pqfl`), no JSON |
+| **Animetsu** | `animetsu.site`, **keyed by AniList ID** (`/anime/212888`) | had a public backend (`/api/anime/:id/watch/:ep?server=auto`); wrappers now marked *upstream dead* — check before relying |
+| **AniKoto site ajax** | `anikototv.bz/ajax/{anime/search, episode/list, server/list, server?get=}` | HTML + encrypted link ids; the documented `anikotoapi.site` (2.2) is strictly better |
+
+---
+
+## 5. Recommendation
+
+**Add two native-HLS servers before adding any more iframes**, because they
+remove a whole class of bugs (ads, top-navigation, sandbox, black video):
+
+1. **AniZone** — self-hosted m3u8, no auth, server-rendered HTML only. Needs one
+   backend route (`/anizone/search`, `/anizone/stream`) + two regex decodes.
+2. **Gotaku** — m3u8 + dub support; needs a Cloudflare pass (FlareSolverr or a
+   residential proxy) and a one-time catalogue crawl for `anilist_id` slugs.
+
+Then, for breadth with almost no work:
+
+3. **AnimeParadise** — three JSON calls, no auth; sub-only, Next-Action POST for
+   the final link, HLS proxy already exists (`stream.animeparadise.moe/m3u8?url=`).
+4. **Anime Nexus** — cleanest JSON; verify reachability from the Railway box first.
+5. **Anikoto API** — keep as the episode-list/dub oracle for Megaplay embeds.
+
+All of these are free and none require an API key. Every one of them can be
+normalised into the `{ servers[], intro, outro }` shape in §1, so the player only
+ever needs to understand one contract.
+
+### Compatibility with what we already have
+
+| Server | Source | Player | Work |
+| --- | --- | --- | --- |
+| 1 | MiruDL | native HLS | existing |
+| 1 alt | AniFam | native/iframe | existing |
+| 2 | Megaplay `/stream/ani/…` | iframe + shield | existing |
+| **3** | **AniZone** | **native HLS** | new backend route |
+| **4** | **Gotaku** | **native HLS** | backend + CF solver |
+| **5** | **AnimeParadise** | **native HLS** via their proxy | backend route |
+| 6 | Anime Nexus | native HLS | backend route (test IP first) |
+| 7 | Anikoto API | feeds Server 2 | backend cache |
+
+Domain churn is normal for all of these (each site lists several mirrors), so
+treat every hostname as configuration, not a constant, and keep one fallback
+domain per provider in `.env`.
