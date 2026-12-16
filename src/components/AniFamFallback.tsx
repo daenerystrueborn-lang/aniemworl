@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import ShieldedEmbed from "@/components/ShieldedEmbed";
 import { findAniFamEpisode, requestAniFamPlayback, type AniFamOptions, validatedAniFamUrl } from "@/lib/render-download";
 
 type Server = { index: number; label: string; isWebOnly?: boolean };
@@ -75,11 +76,18 @@ export default function AniFamFallback({ animeId, malId, titles, episodeNumber, 
   function select(index: number) { tried.current = new Set(); if (choice === index) setRetry(value => value + 1); else setChoice(index); }
   return <div className="space-y-2">
     <p role="status" className="text-xs text-muted-foreground">{message || "Using an alternate source"}</p>
-    <div className="relative aspect-video rounded-xl overflow-hidden bg-black border border-border">
-      <video ref={video} controls playsInline className="w-full h-full" hidden={!!embed} />
-      {embed && <iframe src={embed} title={`Alternate player, episode ${episodeNumber}`} className="w-full h-full" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="origin" />}
-    </div>
+    {embed ? (
+      <ShieldedEmbed
+        src={embed}
+        title={`Alternate player, episode ${episodeNumber}`}
+        note="Web players cannot report playback errors to this site, if this one does not work, choose another source below"
+        onFailed={() => failure.current()}
+      />
+    ) : (
+      <div className="relative aspect-video rounded-xl overflow-hidden bg-black border border-border">
+        <video ref={video} controls playsInline className="w-full h-full" />
+      </div>
+    )}
     {servers.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Available sources">{servers.map((server, index) => <button key={server.index} type="button" onClick={() => select(server.index)} aria-pressed={selected === server.index} className="rounded border border-border px-3 py-2 text-xs">Source {index + 1}{server.isWebOnly ? " [Web]" : ""}</button>)}</div>}
-    {embed && <p className="text-xs text-muted-foreground">Web players cannot report playback errors to this site, if this one does not work, choose another source above</p>}
   </div>;
 }

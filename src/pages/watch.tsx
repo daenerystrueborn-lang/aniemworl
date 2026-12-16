@@ -22,6 +22,7 @@ import { formatSpeed } from "@/lib/download";
 import { server1Failure, withServerTimeout } from "@/lib/server-failover";
 import { isAdultTitle } from "@/lib/adult-content";
 import AdultContentGate from "@/components/AdultContentGate";
+import ShieldedEmbed from "@/components/ShieldedEmbed";
 import { useAuth } from "@/lib/auth-context";
 
 interface WikiDetail {
@@ -210,11 +211,12 @@ function EpisodeList({
   );
 }
 
-function IFramePlayer({ anilistId, episodeNumber, track, onTrackChange }: {
+function IFramePlayer({ anilistId, episodeNumber, track, onTrackChange, onUseServer1 }: {
   anilistId: string;
   episodeNumber: number;
   track: "sub" | "dub";
   onTrackChange: (track: "sub" | "dub") => void;
+  onUseServer1: () => void;
 }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -236,20 +238,20 @@ function IFramePlayer({ anilistId, episodeNumber, track, onTrackChange }: {
           <option value="sub">Sub</option><option value="dub">Dub</option>
         </select>
       </div>
-      <div className="relative aspect-video rounded-xl overflow-hidden bg-black border border-border">
-        {loading && <div className="absolute inset-0 flex items-center justify-center bg-black z-10"><Loader2 className="w-8 h-8 animate-spin text-muted-foreground" /></div>}
-        <iframe
-          key={`${anilistId}-${episodeNumber}-${track}-${attempt}`}
-          src={`https://megaplay.buzz/stream/ani/${encodeURIComponent(anilistId)}/${episodeNumber}/${track}`}
-          title={`Server 2, episode ${episodeNumber}`}
-          className="w-full h-full"
-          allowFullScreen
-          allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-          onLoad={() => { if (timer.current) clearTimeout(timer.current); setLoading(false); setError(false); }}
-          onError={() => { if (timer.current) clearTimeout(timer.current); setLoading(false); setError(true); }}
-        />
-      </div>
-      <p className="text-xs text-muted-foreground">Embedded players manage their own resume, quality, and subtitle settings, only the language preference carries over here</p>
+      <ShieldedEmbed
+        src={"https://megaplay.buzz/stream/ani/" + encodeURIComponent(anilistId) + "/" + episodeNumber + "/" + track}
+        title={"Server 2, episode " + episodeNumber}
+        frameKey={anilistId + "-" + episodeNumber + "-" + track + "-" + attempt}
+        loading={loading}
+        note="This source is a third-party player, our shield blocks its clicks so ads cannot take you away, playback continues under it"
+        onLoaded={() => { if (timer.current) clearTimeout(timer.current); setLoading(false); setError(false); }}
+        onFailed={() => { if (timer.current) clearTimeout(timer.current); setLoading(false); setError(true); }}
+        fallback={
+          <button type="button" onClick={onUseServer1} className="w-full rounded-lg border border-border px-3 py-2 text-xs text-foreground">
+            Use Server 1 (our own player)
+          </button>
+        }
+      />
       <button onClick={() => { setLoading(false); setError(true); }} className="text-xs text-muted-foreground underline">Playback not working?</button>
       {error && <p role="alert" className="text-xs text-red-400">Stream unavailable: Server 2 did not load <button type="button" className="underline" onClick={() => setAttempt((value) => value + 1)}>Try again</button> or choose Server 1</p>}
     </div>
@@ -589,7 +591,7 @@ export default function WatchPage() {
               </>
             ) : (
               <>
-                {playerMode === "anifam" ? <><div className="flex items-center gap-2 text-xs"><label htmlFor="anifam-track">Language</label><select id="anifam-track" value={track} onChange={(e) => setTrack(e.target.value as "sub" | "dub")} className="bg-card border border-border rounded-lg px-3 py-2"><option value="sub">Sub</option><option value="dub">Dub</option></select></div><AniFamFallback key={`${id}-${currentEp}-${track}`} animeId={id} malId={anime.malId} titles={titles} episodeNumber={currentEp} track={track} onFailure={() => { setFailoverMessage("Alternate sources could not be loaded, switched to Server 2"); setPlayerMode("original"); }} /></> : <IFramePlayer anilistId={id} episodeNumber={currentEp} track={track} onTrackChange={setTrack} />}
+                {playerMode === "anifam" ? <><div className="flex items-center gap-2 text-xs"><label htmlFor="anifam-track">Language</label><select id="anifam-track" value={track} onChange={(e) => setTrack(e.target.value as "sub" | "dub")} className="bg-card border border-border rounded-lg px-3 py-2"><option value="sub">Sub</option><option value="dub">Dub</option></select></div><AniFamFallback key={`${id}-${currentEp}-${track}`} animeId={id} malId={anime.malId} titles={titles} episodeNumber={currentEp} track={track} onFailure={() => { setFailoverMessage("Alternate sources could not be loaded, switched to Server 2"); setPlayerMode("original"); }} /></> : <IFramePlayer anilistId={id} episodeNumber={currentEp} track={track} onTrackChange={setTrack} onUseServer1={() => changeServer("mirudl")} />}
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <button type="button" onClick={handlePrev} disabled={!hasPrev} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Previous</button>
                   <button type="button" onClick={handleNext} disabled={!hasNext} className="rounded-lg border border-border bg-card px-3 py-2 disabled:opacity-40">Next</button>

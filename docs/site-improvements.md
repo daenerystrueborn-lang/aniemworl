@@ -41,6 +41,8 @@
 - Subtitle preference selects the requested language when available, then falls back. “Off” disables selectable tracks; it cannot remove subtitles burned into the video.
 - Server 1 retry clears cached lookup failures before re-enabling requests, preventing immediate re-failover. Existing automatic fallback remains in place.
 - Third-party iframe players control their own playback position, quality, and subtitles. The site cannot inspect their cross-origin video state. Embed load timeouts, retries, and a user-operated “Playback not working?” action are provided, without treating iframe load as proof that its video works.
+- Third-party players run under our own player shell (`ShieldedEmbed`). They are sandboxed without `allow-top-navigation` or `allow-popups`, so a source cannot replace the page or open ad tabs even by itself. A transparent **ad shield** sits over the frame and owns every click, so an ad overlay cannot act on a stray tap; “Unlock controls” frees the player controls for 20 seconds and the shield re-arms automatically. The preference is saved per browser, and “load it without the shield” exists only as a manual escape hatch for a source that refuses to start.
+- Server 1 remains our own native HLS player (resume, subtitles, quality, skip intro, auto next). The shield is only for sources that have to be embedded; the watch page offers “Use Server 1 (our own player)” from inside the shield.
 
 ## Performance and accessibility
 

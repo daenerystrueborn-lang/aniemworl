@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AvailabilityBadge from "@/components/AvailabilityBadge";
+import ShieldedEmbed from "@/components/ShieldedEmbed";
 
 /**
  * Third-party iframe player. The site cannot inspect cross-origin video, so
@@ -40,15 +41,14 @@ export default function EmbedPlayer({ src, title }: { src: string; title: string
           Loading embedded player…
         </p>
       )}
-      <iframe
-        key={attempt}
-        title={`Watch ${title}`}
+      <ShieldedEmbed
         src={src}
-        className="w-full flex-1 min-h-0"
-        allowFullScreen
-        allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-        onLoad={() => setLoaded(true)}
-        onError={() => setFailed(true)}
+        title={`Watch ${title}`}
+        layout="fill"
+        frameKey={String(attempt)}
+        note="This source is a third-party player, our shield blocks its clicks and keeps playback running underneath"
+        onLoaded={() => setLoaded(true)}
+        onFailed={() => setFailed(true)}
       />
       <div className="bg-black/85 p-2 text-xs text-white flex flex-wrap items-center justify-between gap-2">
         <span>
