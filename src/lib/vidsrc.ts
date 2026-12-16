@@ -22,6 +22,19 @@ export const VIDSRC_HOSTS = ["vidsrc.tw", "vidsrc.sh", "vidsrc.icu"] as const;
  */
 export const VIDPLUS_HOSTS = ["player.vidplus.to", "vidplus.to"] as const;
 
+/**
+ * VidBox is the same project's browse front end, and it keys anime off the
+ * AniList id too: /anime/{id} is the show page, /watch/anime/{id}?ep={n} is the
+ * episode page. There is no /embed route — the player is mounted client-side.
+ */
+export const VIDBOX_HOSTS = ["vidbox.ac"] as const;
+
+/** AniList-keyed episode page, which is what we can actually reach. */
+export function buildVidBoxUrl(host: string, anilistId: number, episode: number): string {
+  const name = host.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  return `https://${name}/watch/anime/${anilistId}?ep=${episode}`;
+}
+
 export interface VidSrcTarget {
   tmdbId: number;
   mediaType: "movie" | "tv";

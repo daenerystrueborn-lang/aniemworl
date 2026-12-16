@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildVidBoxUrl,
   buildVidPlusUrl,
   buildVidSrcUrl,
   findVidSrcTarget,
   parseSeasonFromTitle,
   pickSeasonForEpisode,
   pickTmdbMatch,
+  VIDBOX_HOSTS,
   VIDPLUS_HOSTS,
   VIDSRC_HOSTS,
 } from '../src/lib/vidsrc.ts';
@@ -127,4 +129,10 @@ test('VidPlus builds an AniList-keyed url with no lookup involved', () => {
   for (const host of VIDPLUS_HOSTS) {
     assert.match(buildVidPlusUrl(host, 1, 1, false), /^https:\/\/[a-z.]+\/embed\/anime\/1\/1\?/);
   }
+});
+
+test('VidBox builds an AniList-keyed watch url, the route that actually answers', () => {
+  assert.equal(buildVidBoxUrl('vidbox.ac', 16, 7), 'https://vidbox.ac/watch/anime/16?ep=7');
+  assert.equal(buildVidBoxUrl('https://vidbox.ac/dir', 16, 1), 'https://vidbox.ac/watch/anime/16?ep=1');
+  assert.deepEqual([...VIDBOX_HOSTS], ['vidbox.ac']);
 });
